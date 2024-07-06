@@ -17,8 +17,9 @@ struct sym {
 struct sym_list {
     int capacity;
     int elems;
-    struct sym *syms;
+    struct sym **syms;
 };
 
-void add_sym(struct sym);
+void symtab_init();
+void add_sym(struct sym *);
 struct sym* get_sym(char*);

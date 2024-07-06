@@ -25,7 +25,7 @@ prog:
 line:
     '\n'
     | expression '\n'   { printf("=> %.2f\n", $1);  }
-    | error '\n'        { yyerrok;                }
+    | error '\n'        { yyerrok;                  }
 
 expression:
     NUMBER

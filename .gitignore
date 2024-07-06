@@ -1,1 +1,3 @@
 calc
+grammar.tab.c
+grammar.tab.h

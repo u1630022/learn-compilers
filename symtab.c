@@ -53,4 +53,9 @@ void symtab_init() {
     add_sym(new_func("sin", sin));
     add_sym(new_func("cos", cos));
     add_sym(new_func("tan", tan));
+    add_sym(new_func("asin", asin));
+    add_sym(new_func("acos", acos));
+    add_sym(new_func("atan", atan));
+    add_sym(new_func("ln", log));
+    add_sym(new_func("erf", erf));
 }

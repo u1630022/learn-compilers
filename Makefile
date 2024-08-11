@@ -10,6 +10,6 @@ run: lang
 	@./lang
 
 clean:
-	@rm ./lang
-	@rm ./grammar.tab.*
-	@rm ./lex.yy.*
+	@rm -f ./lang
+	@rm -f ./grammar.tab.*
+	@rm -f ./lex.yy.*

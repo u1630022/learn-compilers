@@ -19,19 +19,19 @@ comment     \\\\.*?\n
 
 %%
 
-if          printf("lex const '%s'\n", yytext); return(TOK_IF);
-else        printf("lex const '%s'\n", yytext); return(TOK_ELSE);
-for         printf("lex const '%s'\n", yytext); return(TOK_FOR);
-while       printf("lex const '%s'\n", yytext); return(TOK_WHILE);
-true        printf("lex const '%s'\n", yytext); return(TOK_TRUE);
-false       printf("lex const '%s'\n", yytext); return(TOK_FALSE);
+if          return(TOK_IF);
+else        return(TOK_ELSE);
+for         return(TOK_FOR);
+while       return(TOK_WHILE);
+true        return(TOK_TRUE);
+false       return(TOK_FALSE);
 
-"=="        printf("lex '%s'\n", yytext); return(TOK_EQ);
-"!="        printf("lex '%s'\n", yytext); return(TOK_NEQ);
-">="        printf("lex '%s'\n", yytext); return(TOK_GE);
-">"         printf("lex '%s'\n", yytext); return(TOK_GT);
-"<="        printf("lex '%s'\n", yytext); return(TOK_LE);
-"<"         printf("lex '%s'\n", yytext); return(TOK_LT);
+"=="        return(TOK_EQ);
+"!="        return(TOK_NEQ);
+">="        return(TOK_GE);
+">"         return(TOK_GT);
+"<="        return(TOK_LE);
+"<"         return(TOK_LT);
 "="         return('=');
 "+"         return('+');
 "-"         return('-');
@@ -45,11 +45,24 @@ false       printf("lex const '%s'\n", yytext); return(TOK_FALSE);
 ";"         return(';');
 "!"         return('!');
 
-{ident}     printf("lex '%s'\n", yytext); return(TOK_IDENT);
-{string}    printf("lex '%s'\n", yytext); return(TOK_STRING);
-{integer}   printf("lex '%s'\n", yytext); return(TOK_INTEGER);
+{ident}     {
+                yylval = new_ident(yytext);
+                return(TOK_IDENT);
+            }
+{string}    {
+                yylval = new_string(yytext);
+                return(TOK_STRING);
+            }
+{integer}   {
+                int i = atoi(yytext);
+                yylval = new_int(i);
+                return(TOK_INTEGER);
+            }
 {comment}
 {whitespace}
-.           printf("Illegal input\n"); exit(1);
+.           {
+                printf("Illegal input\n");
+                exit(1);
+            }
 
 %%

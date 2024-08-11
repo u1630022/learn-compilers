@@ -1,12 +1,16 @@
-%{
+%code top {
     #include <stdio.h>
     #include <math.h>
     #include "lex.yy.h"
     void yyerror(char const *);
-%}
+}
+
+%code requires {
+    #include "ast.h"
+}
 
 
-%define api.value.type {char *}
+%define api.value.type {astnode_t *}
 %token TOK_IF
 %token TOK_ELSE
 %token TOK_FOR
@@ -42,6 +46,7 @@ statement:
     assignment ';'
     | if
     | for
+    | while
     | expression ';'
 
 assignment:
@@ -53,8 +58,11 @@ if:
 
 
 for:
-   TOK_FOR '(' assignment ';' expression ';' assignment ')' block
+    TOK_FOR '(' assignment ';' expression ';' assignment ')' block
         { printf("For\n"); }
+
+while:
+    TOK_WHILE '(' expression ')' block
 
 block:
     '{' prog '}'                    { printf("Block\n"); }

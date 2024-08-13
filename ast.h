@@ -1,6 +1,7 @@
 enum astnodekind {
     LITERAL,
     ASSIGNMENT,
+    VAR,
     IF,
     FOR,
     WHILE,
@@ -42,10 +43,12 @@ typedef struct astnode {
 } astnode_t;
 
 void destroy(astnode_t*);
+void print_node(astnode_t*);
 
 astnode_t* new_int(int);
 astnode_t* new_string(char*);
 astnode_t* new_ident(char*);
+astnode_t* new_assignment(astnode_t*, astnode_t*, astnode_t*);
 
 astnode_t* new_bin_expr(enum oper, astnode_t*, astnode_t*);
 astnode_t* new_unary_expr(enum oper, astnode_t*);

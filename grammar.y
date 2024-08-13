@@ -9,6 +9,10 @@
     #include "ast.h"
 }
 
+%code {
+    astnode_t* root;
+}
+
 
 %define api.value.type {astnode_t *}
 %token TOK_IF
@@ -39,53 +43,69 @@
 
 %%
 prog:
-    %empty
+    %empty                          { $$ = NULL; }
     | prog statement
+        {
+            astnode_t* last_node = $1;
+            if (last_node == NULL) {
+                root = $2;
+                $$ = $2;
+            } else {
+                while (last_node->next != NULL) {
+                    last_node = last_node->next;
+                }
+
+                last_node->next = $2;
+                root = $1;
+                $$ = $1;
+            }
+        }
 
 statement:
-    assignment ';'
-    | if
-    | for
-    | while
-    | expression ';'
+    assignment ';'                  { $$ = $1; }
+    | if                            { $$ = $1; }
+    | for                           { $$ = $1; }
+    | while                         { $$ = $1; }
+    | expression ';'                { $$ = $1; }
 
 assignment:
-    TOK_IDENT '=' expression        { printf("Assignment\n"); }
+    TOK_IDENT '=' expression        { $$ = new_assignment($1, $3, NULL); }
 
 if:
     TOK_IF '(' expression ')' block TOK_ELSE block
-        { printf("If\n"); }
+        { $$ = new_if($3, $5, $7, NULL); }
 
 
 for:
     TOK_FOR '(' assignment ';' expression ';' assignment ')' block
-        { printf("For\n"); }
+        { $$ = new_for($3, $5, $7, $9, NULL); }
 
 while:
     TOK_WHILE '(' expression ')' block
+        { $$ = new_while($3, $5, NULL); }
 
 block:
-    '{' prog '}'                    { printf("Block\n"); }
+    '{' prog '}'                    { $$ = $2; }
 
 expression:
-    TOK_INTEGER                     { printf("Expression: int\n"); }
-    | TOK_STRING                    { printf("Expression: string\n"); }
-    | TOK_IDENT                     { printf("Expression: ident\n"); }
-    | TOK_TRUE                      { printf("Expression: true\n"); }
-    | TOK_FALSE                     { printf("Expression: false\n"); }
-    | '(' expression ')'            { printf("Expression: brackets\n"); }
-    | expression '+' expression     { printf("Expression: add\n"); }
-    | expression '-' expression     { printf("Expression: sub\n"); }
-    | expression '*' expression     { printf("Expression: mul\n"); }
-    | expression '/' expression     { printf("Expression: div\n"); }
-    | expression '%' expression     { printf("Expression: mod\n"); }
-    | expression TOK_EQ expression  { printf("Expression: eq\n"); }
-    | expression TOK_NEQ expression { printf("Expression: neq\n"); }
-    | expression TOK_GE expression  { printf("Expression: ge\n"); }
-    | expression TOK_GT expression  { printf("Expression: gt\n"); }
-    | expression TOK_LE expression  { printf("Expression: le\n"); }
-    | expression TOK_LT expression  { printf("Expression: lt\n"); }
-    | '!' expression                { printf("Expression: neg\n"); }
+    TOK_INTEGER                     { $$ = $1; }
+    | TOK_STRING                    { $$ = $1; }
+    | TOK_IDENT                     { $$ = $1; }
+    | TOK_TRUE                      { $$ = $1; }
+    | TOK_FALSE                     { $$ = $1; }
+    | '(' expression ')'            { $$ = $2; }
+    | expression '+' expression     { $$ = new_bin_expr(ADD, $1, $3); }
+    | expression '-' expression     { $$ = new_bin_expr(SUB, $1, $3); }
+    | expression '*' expression     { $$ = new_bin_expr(MUL, $1, $3); }
+    | expression '/' expression     { $$ = new_bin_expr(DIV, $1, $3); }
+    | expression '%' expression     { $$ = new_bin_expr(MOD, $1, $3); }
+    | expression TOK_EQ expression  { $$ = new_bin_expr(EQ, $1, $3); }
+    | expression TOK_NEQ expression { $$ = new_bin_expr(NEQ, $1, $3); }
+    | expression TOK_GE expression  { $$ = new_bin_expr(GE, $1, $3); }
+    | expression TOK_GT expression  { $$ = new_bin_expr(GT, $1, $3); }
+    | expression TOK_LE expression  { $$ = new_bin_expr(LE, $1, $3); }
+    | expression TOK_LT expression  { $$ = new_bin_expr(LT, $1, $3); }
+    | '!' expression                { $$ = new_unary_expr(NEG, $2); }
 %%
 
 #include <stdlib.h>
@@ -96,4 +116,9 @@ void yyerror(char const * error) {
 
 int main() {
     yyparse();
+    if (root != NULL) {
+        print_node(root);
+    } else {
+        printf("no complete statement parsed\n");
+    }
 }

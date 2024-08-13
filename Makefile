@@ -1,10 +1,10 @@
 .PHONY: run
 .PHONY: clean
 
-lang: grammar.y lexer.lex
+lang: grammar.y lexer.lex ast.c
 	@bison -H grammar.y
 	@flex --header-file=lex.yy.h lexer.lex
-	@gcc grammar.tab.c lex.yy.c -o lang
+	@gcc grammar.tab.c lex.yy.c ast.c -g -o lang
 
 run: lang
 	@./lang

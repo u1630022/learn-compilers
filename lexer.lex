@@ -23,8 +23,14 @@ if          return(TOK_IF);
 else        return(TOK_ELSE);
 for         return(TOK_FOR);
 while       return(TOK_WHILE);
-true        return(TOK_TRUE);
-false       return(TOK_FALSE);
+true        {
+                yylval = new_boolean(1);
+                return(TOK_TRUE);
+            }
+false       {
+                yylval = new_boolean(0);
+                return(TOK_FALSE);
+            }
 
 "=="        return(TOK_EQ);
 "!="        return(TOK_NEQ);

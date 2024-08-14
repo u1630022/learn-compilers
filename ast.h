@@ -46,6 +46,7 @@ void destroy(astnode_t*);
 void print_node(astnode_t*);
 
 astnode_t* new_int(int);
+astnode_t* new_boolean(int);
 astnode_t* new_string(char*);
 astnode_t* new_ident(char*);
 astnode_t* new_assignment(astnode_t*, astnode_t*, astnode_t*);

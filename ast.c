@@ -1,4 +1,5 @@
 #include "ast.h"
+#include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -63,6 +64,9 @@ void destroy(astnode_t* node) {
 }
 
 void print_node_helper(astnode_t* node, int indent_level) {
+    if (node == NULL) {
+        return;
+    }
     char* indent = malloc(sizeof(char) * indent_level + 1);
     for (int i = 0; i < indent_level; i++) {
         indent[i] = '\t';
@@ -70,7 +74,15 @@ void print_node_helper(astnode_t* node, int indent_level) {
     indent[indent_level] = '\0';
     switch (node->kind) {
         case LITERAL:
-            printf("%sLIT\n", indent);
+            switch (node->litkind) {
+                case BOOLEAN:
+                case INTEGER:
+                    printf("%s%d\n", indent, node->value.integer);
+                    break;
+                case STRING:
+                    printf("%s%s\n", indent, node->value.string);
+                    break;
+            }
             break;
         case WHILE:
             printf("%sWHILE\n", indent);
@@ -87,7 +99,7 @@ void print_node_helper(astnode_t* node, int indent_level) {
             print_node_helper(node->next, indent_level);
             break;
         case VAR:
-            printf("%sVAR = %s", indent, node->ref);
+            printf("%sVAR: %s\n", indent, node->ref);
             break;
         case IF:
             printf("%sIF\n", indent);
@@ -141,18 +153,30 @@ astnode_t* new_int(int literal) {
     return node;
 }
 
-astnode_t* new_string(char* literal) {
+astnode_t* new_boolean(int literal) {
     astnode_t* node = malloc(sizeof(astnode_t));
     node->kind = LITERAL;
+    node->litkind = BOOLEAN;
+    node->value.integer = literal;
+    return node;
+}
+
+astnode_t* new_string(char* literal) {
+    astnode_t* node = malloc(sizeof(astnode_t));
+    char* lit_copy = malloc(sizeof(char) * strlen(literal) + 1);
+    strcpy(lit_copy, literal);
+    node->kind = LITERAL;
     node->litkind = STRING;
-    node->value.string = literal;
+    node->value.string = lit_copy;
     return node;
 }
 
 astnode_t* new_ident(char* ident) {
     astnode_t* node = malloc(sizeof(astnode_t));
+    char* ident_copy = malloc(sizeof(char) * strlen(ident) + 1);
+    strcpy(ident_copy, ident);
+    node->ref = ident_copy;
     node->kind = VAR;
-    node->ref = ident;
     return node;
 }
 

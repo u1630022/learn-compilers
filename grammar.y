@@ -2,6 +2,7 @@
     #include <stdio.h>
     #include <math.h>
     #include "lex.yy.h"
+    #include "semantics.h"
     void yyerror(char const *);
 }
 
@@ -117,6 +118,9 @@ void yyerror(char const * error) {
 int main() {
     yyparse();
     if (root != NULL) {
+        init_symtab();
+        build_symtab(root);
+        dump_symtab();
         print_node(root);
     } else {
         printf("no complete statement parsed\n");

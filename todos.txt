@@ -1,0 +1,15 @@
+Lexer + Parser:
+* Add syntax for basic types
+* Add function definitions
+* Add function calling
+
+Semantic Analysis
+* Build symbol table
+* Detect use of undefined symbols
+* Typechecking
+
+Lowering
+* Decide on an IR
+
+Codegen
+* Brush up on x86-64

@@ -146,7 +146,7 @@ void print_node(astnode_t* node) {
 }
 
 astnode_t* new_int(int literal) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     node->kind = LITERAL;
     node->litkind = INTEGER;
     node->value.integer = literal;
@@ -154,7 +154,7 @@ astnode_t* new_int(int literal) {
 }
 
 astnode_t* new_boolean(int literal) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     node->kind = LITERAL;
     node->litkind = BOOLEAN;
     node->value.integer = literal;
@@ -162,7 +162,7 @@ astnode_t* new_boolean(int literal) {
 }
 
 astnode_t* new_string(char* literal) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     char* lit_copy = malloc(sizeof(char) * strlen(literal) + 1);
     strcpy(lit_copy, literal);
     node->kind = LITERAL;
@@ -172,7 +172,7 @@ astnode_t* new_string(char* literal) {
 }
 
 astnode_t* new_ident(char* ident) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     char* ident_copy = malloc(sizeof(char) * strlen(ident) + 1);
     strcpy(ident_copy, ident);
     node->ref = ident_copy;
@@ -181,7 +181,7 @@ astnode_t* new_ident(char* ident) {
 }
 
 astnode_t* new_assignment(astnode_t* ident, astnode_t* expr, astnode_t* next) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*) * 2);
     children[0] = ident;
     children[1] = expr;
@@ -192,7 +192,7 @@ astnode_t* new_assignment(astnode_t* ident, astnode_t* expr, astnode_t* next) {
 }
 
 astnode_t* new_bin_expr(enum oper op, astnode_t* left, astnode_t* right) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*) * 2);
     children[0] = left;
     children[1] = right;
@@ -203,7 +203,7 @@ astnode_t* new_bin_expr(enum oper op, astnode_t* left, astnode_t* right) {
 }
 
 astnode_t* new_unary_expr(enum oper op, astnode_t* child) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*));
     *children = child;
     node->children = children;
@@ -213,7 +213,7 @@ astnode_t* new_unary_expr(enum oper op, astnode_t* child) {
 }
 
 astnode_t* new_if(astnode_t* cond, astnode_t* left, astnode_t* right, astnode_t* next) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*) * 3);
     children[0] = cond;
     children[1] = left;
@@ -225,7 +225,7 @@ astnode_t* new_if(astnode_t* cond, astnode_t* left, astnode_t* right, astnode_t*
 }
 
 astnode_t* new_for(astnode_t* init, astnode_t* cond, astnode_t* update, astnode_t* inner, astnode_t* next) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*) * 4);
     children[0] = init;
     children[1] = cond;
@@ -238,7 +238,7 @@ astnode_t* new_for(astnode_t* init, astnode_t* cond, astnode_t* update, astnode_
 }
 
 astnode_t* new_while(astnode_t* cond, astnode_t* inner, astnode_t* next) {
-    astnode_t* node = malloc(sizeof(astnode_t));
+    astnode_t* node = calloc(1, sizeof(astnode_t));
     astnode_t** children = malloc(sizeof(astnode_t*) * 2);
     children[0] = cond;
     children[1] = inner;

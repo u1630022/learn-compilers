@@ -1,3 +1,6 @@
+#ifndef AST_H
+#define AST_H
+
 enum astnodekind {
     LITERAL,
     ASSIGNMENT,
@@ -57,3 +60,5 @@ astnode_t* new_unary_expr(enum oper, astnode_t*);
 astnode_t* new_if(astnode_t* cond, astnode_t* left, astnode_t* right, astnode_t* next);
 astnode_t* new_for(astnode_t* init, astnode_t* cond, astnode_t* update, astnode_t* inner, astnode_t* next);
 astnode_t* new_while(astnode_t* cond, astnode_t* inner, astnode_t* next);
+
+#endif

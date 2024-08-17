@@ -1,0 +1,8 @@
+int x = 0;
+if (true) {
+    x = 1;
+} else {
+    int z = 3;
+}
+
+int y = x + 1;

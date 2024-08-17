@@ -31,6 +31,10 @@
 %token TOK_LE
 %token TOK_LT
 
+%token TOK_TYPE_INT
+%token TOK_TYPE_BOOL
+%token TOK_TYPE_STRING
+
 %token TOK_IDENT
 %token TOK_STRING
 %token TOK_INTEGER
@@ -63,11 +67,25 @@ prog:
         }
 
 statement:
-    assignment ';'                  { $$ = $1; }
+    assign_or_decl ';'              { $$ = $1; }
     | if                            { $$ = $1; }
     | for                           { $$ = $1; }
     | while                         { $$ = $1; }
     | expression ';'                { $$ = $1; }
+
+declaration:
+    TOK_TYPE_INT TOK_IDENT '=' expression
+        {
+            $$ = new_declaration(INTEGER, $2, $4, NULL);
+        }
+    | TOK_TYPE_BOOL TOK_IDENT '=' expression
+        {
+            $$ = new_declaration(BOOLEAN, $2, $4, NULL);
+        }
+    | TOK_TYPE_STRING TOK_IDENT '=' expression
+        {
+            $$ = new_declaration(STRING, $2, $4, NULL);
+        }
 
 assignment:
     TOK_IDENT '=' expression        { $$ = new_assignment($1, $3, NULL); }
@@ -78,8 +96,12 @@ if:
 
 
 for:
-    TOK_FOR '(' assignment ';' expression ';' assignment ')' block
+    TOK_FOR '(' assign_or_decl ';' expression ';' assignment ')' block
         { $$ = new_for($3, $5, $7, $9, NULL); }
+
+assign_or_decl:
+    assignment                      { $$ = $1; }
+    | declaration                   { $$ = $1; }
 
 while:
     TOK_WHILE '(' expression ')' block
@@ -119,7 +141,7 @@ int main() {
     yyparse();
     if (root != NULL) {
         init_symtab();
-        build_symtab(root);
+        check_ast(root);
         dump_symtab();
         print_node(root);
     } else {

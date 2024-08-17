@@ -9,6 +9,7 @@ void destroy(astnode_t* node) {
             free(node);
             break;
         case WHILE:
+        case DECLARATION:
         case ASSIGNMENT:
             destroy(node->children[0]);
             destroy(node->children[1]);
@@ -86,6 +87,13 @@ void print_node_helper(astnode_t* node, int indent_level) {
             break;
         case WHILE:
             printf("%sWHILE\n", indent);
+            print_node_helper(node->children[0], indent_level + 1);
+            print_node_helper(node->children[1], indent_level + 1);
+            printf("\n");
+            print_node_helper(node->next, indent_level);
+            break;
+        case DECLARATION:
+            printf("%sDECLARATION\n", indent);
             print_node_helper(node->children[0], indent_level + 1);
             print_node_helper(node->children[1], indent_level + 1);
             printf("\n");
@@ -188,6 +196,13 @@ astnode_t* new_assignment(astnode_t* ident, astnode_t* expr, astnode_t* next) {
     node->children = children;
     node->next = next;
     node->kind = ASSIGNMENT;
+    return node;
+}
+
+astnode_t* new_declaration(type_t type, astnode_t* ident, astnode_t* expr, astnode_t* next) {
+    astnode_t* node = new_assignment(ident, expr, next);
+    node->kind = DECLARATION;
+    node->litkind = type;
     return node;
 }
 

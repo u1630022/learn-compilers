@@ -4,6 +4,7 @@
 enum astnodekind {
     LITERAL,
     ASSIGNMENT,
+    DECLARATION,
     VAR,
     IF,
     FOR,
@@ -11,11 +12,12 @@ enum astnodekind {
     EXPRESSION
 };
 
-enum litkind {
+typedef enum {
     STRING,
     INTEGER,
-    BOOLEAN
-};
+    BOOLEAN,
+    VOID
+} type_t;
 
 enum oper {
     ADD,
@@ -37,7 +39,7 @@ typedef struct astnode {
     struct astnode* next;
     enum astnodekind kind;
     enum oper op;
-    enum litkind litkind;
+    type_t litkind;
     union {
         char* string;
         int integer;
@@ -53,6 +55,7 @@ astnode_t* new_boolean(int);
 astnode_t* new_string(char*);
 astnode_t* new_ident(char*);
 astnode_t* new_assignment(astnode_t*, astnode_t*, astnode_t*);
+astnode_t* new_declaration(type_t, astnode_t*, astnode_t*, astnode_t*);
 
 astnode_t* new_bin_expr(enum oper, astnode_t*, astnode_t*);
 astnode_t* new_unary_expr(enum oper, astnode_t*);

@@ -2,4 +2,4 @@
 
 void dump_symtab();
 void init_symtab();
-void build_symtab(astnode_t*);
+type_t check_ast(astnode_t*);

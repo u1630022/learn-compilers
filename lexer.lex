@@ -32,6 +32,10 @@ false       {
                 return(TOK_FALSE);
             }
 
+int         return(TOK_TYPE_INT);
+bool        return(TOK_TYPE_BOOL);
+string      return(TOK_TYPE_STRING);
+
 "=="        return(TOK_EQ);
 "!="        return(TOK_NEQ);
 ">="        return(TOK_GE);

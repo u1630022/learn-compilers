@@ -1,0 +1,8 @@
+int total = 0;
+for ( int i = 0; i < 10; i = i + 1 ) {
+    total = total + i;
+}
+
+while ( total > 0 ) {
+    total = total - 1;
+}

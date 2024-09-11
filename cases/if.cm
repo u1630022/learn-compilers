@@ -1,6 +1,0 @@
-if ( ! false ) {
-    int x = 1;
-} else {
-    int x = 2;
-    int y = x * ( 5 - 3 );
-}

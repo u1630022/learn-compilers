@@ -42,6 +42,14 @@ void pop_scope() {
     free(head);
 }
 
+int symtab_depth() {
+    int depth = 0;
+    for (symtab_t* scope = symtab; scope != NULL; scope = scope->prev_scope) {
+        depth++;
+    }
+    return depth;
+}
+
 symbol_t* find_symbol(char* name) {
     for (symtab_t* scope = symtab; scope != NULL; scope = scope->prev_scope) {
         for (int i = scope->len - 1; i >= 0; i--) {
@@ -56,9 +64,13 @@ symbol_t* find_symbol(char* name) {
 }
 
 void dump_symtab() {
-    for (int i = 0; i < symtab->len; i++) {
-        symbol_t* sym = symtab->symbols + i;
-        printf("%s defined\n", sym->name);
+    int level = symtab_depth();
+    for (symtab_t* scope = symtab; scope != NULL; scope = scope->prev_scope) {
+        for (int i = 0; i < scope->len; i++) {
+            symbol_t* sym = scope->symbols + i;
+            printf("%s defined at level %d\n", sym->name, level);
+        }
+        level--;
     }
 }
 
@@ -148,7 +160,6 @@ type_t check_ast(astnode_t* node) {
             pop_scope();
             break;
         case IF:
-            new_scope();
             t = check_ast(node->children[0]);
             if (t != BOOLEAN) {
                 printf("Non boolean expression in if condition\n");

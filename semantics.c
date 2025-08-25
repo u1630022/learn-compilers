@@ -147,6 +147,7 @@ type_t check_ast(astnode_t* node) {
             add_symbol(ident->ref, node->litkind);
             break;
         case ASSIGNMENT:
+            // TODO we should probably look up the type of the variable
             check_ast(node->children[1]);
             break;
         case WHILE:

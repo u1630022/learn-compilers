@@ -3,6 +3,7 @@
     #include <math.h>
     #include "lex.yy.h"
     #include "semantics.h"
+    #include "ir.h"
     void yyerror(char const *);
 }
 
@@ -144,6 +145,11 @@ int main() {
         check_ast(root);
         dump_symtab();
         print_node(root);
+
+        init_block_registry();
+        init_ident2reg_scope();
+        emit_ir(root);
+        dump_blocks();
     } else {
         printf("no complete statement parsed\n");
     }

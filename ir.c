@@ -28,12 +28,16 @@ void dump_blocks() {
     instruction_t inst;
     for (int i = 0; i < registry->len; i++) {
         block = registry->blocks[i];
+        if (block->id <= 0) {
+            // TODO actually remove these
+            continue;
+        }
         printf("block: %d\n", block->id);
         for (int j = 0; j < block->len; j++) {
             inst = block->instructions[j];
             printf("\t");
             if (inst.reg_out != 0) {
-                printf("@%d = ", inst.reg_out);
+                printf("@%d =\t", inst.reg_out);
             }
             switch (inst.cmd) {
                 case COMMAND_ADD:
@@ -55,10 +59,10 @@ void dump_blocks() {
                 printf("MOV\t");
                 break;
                 case COMMAND_BR:
-                printf("BR\t");
+                printf("\tBR \t");
                 break;
                 case COMMAND_JMP:
-                printf("JMP\t");
+                printf("\tJMP\t");
                 break;
                 case COMMAND_PHI:
                 printf("PHI\t");
@@ -70,16 +74,22 @@ void dump_blocks() {
                 printf("EQ\t");
                 break;
             }
-            if (inst.reg_arg_1 != 0) {
-                if (inst.arg1_const) {printf("#%d ", inst.reg_arg_1);}
-                else {printf("@%d ", inst.reg_arg_1);}
+            if (inst.arg1_const) {
+                printf("#%d ", inst.reg_arg_1);
+            } else {
+                if (inst.reg_arg_1 != 0) {
+                    printf("@%d ", inst.reg_arg_1);
+                }
             }
-            if (inst.reg_arg_2 != 0) {
-                if (inst.arg2_const) {printf("#%d", inst.reg_arg_2);}
-                else {printf("@%d", inst.reg_arg_2);}
+            if (inst.arg2_const) {
+                printf("#%d", inst.reg_arg_2);
+            } else {
+                if (inst.reg_arg_2 != 0) {
+                    printf("@%d", inst.reg_arg_2);
+                }
             }
             if (inst.block_id_1 != 0) {
-                printf("!%d", inst.block_id_1);
+                printf("!%d ", inst.block_id_1);
             }
             if (inst.block_id_2 != 0) {
                 printf("!%d", inst.block_id_2);
@@ -90,11 +100,11 @@ void dump_blocks() {
 }
 
 basic_block_t* new_block() {
-    basic_block_t* block = malloc(sizeof(basic_block_t));
+    basic_block_t* block = calloc(1, sizeof(basic_block_t));
     block->id = registry->len + 1;
     block->len = 0;
     block->capacity = DEFAULT_CAPACITY;
-    block->instructions = calloc(sizeof(instruction_t), DEFAULT_CAPACITY);
+    block->instructions = calloc(DEFAULT_CAPACITY, sizeof(instruction_t));
 
     if (registry->len >= registry->capacity) {
         registry->capacity = registry->capacity * DEFAULT_EXPANSION;
@@ -169,7 +179,7 @@ instruction_t* prepend_cmd(basic_block_t* block, enum command cmd, int id1, int 
 instruction_t* append_br_cmd(basic_block_t* block, int reg_id, int block_id_1, int block_id_2) {
     if (block->len >= block->capacity) {
         block->capacity = block->capacity * DEFAULT_EXPANSION;
-        block->instructions = realloc(block->instructions, sizeof(instruction_t*) * block->capacity);
+        block->instructions = realloc(block->instructions, sizeof(instruction_t) * block->capacity);
     }
     instruction_t* inst = &block->instructions[block->len++];
 
@@ -222,7 +232,7 @@ void pop_ident2reg_scope() {
 struct ident2reg* find_reg(char* ident) {
     for (struct ident2reg_scope* s = scope; s != NULL; s = s->prev) {
         for (int i = s->len - 1; i >= 0; i--) {
-            struct ident2reg* candidate = &scope->entries[i];
+            struct ident2reg* candidate = &s->entries[i];
             if (strcmp(candidate->ident, ident) == 0) {
                 return candidate;
             }
@@ -340,6 +350,7 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             // We simply need to remember which register is current
             // for each variable
             inst = emit_ir_helper(node->children[1], current).expr_value;
+            inst = append_cmd(current, COMMAND_MOV, inst->reg_out, 0, FALSE, FALSE);
             add_ident(node->children[0]->ref, inst->reg_out);
             break;
         case WHILE:
@@ -369,13 +380,19 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 if (old_ir2 != NULL) {
                     append_cmd(wnext, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE);
                     int new_reg = prepend_cmd(cond_block, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE)->reg_out;
-                    for (int i = 0; i < cond_block->len; i++) {
-                        instruction_t instr = cond_block->instructions[i];
-                        if (instr.reg_arg_1 == i2r.reg) {
-                            instr.reg_arg_1 = new_reg;
+                    for (int i = 1; i < cond_block->len; i++) {
+                        instruction_t* instr = &cond_block->instructions[i];
+                        if (instr->reg_arg_1 == i2r.reg && !instr->arg1_const) {
+                            instr->reg_arg_1 = new_reg;
                         }
-                        if (instr.reg_arg_2 == i2r.reg) {
-                            instr.reg_arg_2 = new_reg;
+                        if (instr->reg_arg_2 == i2r.reg && !instr->arg2_const) {
+                            instr->reg_arg_2 = new_reg;
+                        }
+                        if (instr->reg_arg_1 == old_ir2->reg && !instr->arg1_const) {
+                            instr->reg_arg_1 = new_reg;
+                        }
+                        if (instr->reg_arg_2 == old_ir2->reg && !instr->arg2_const) {
+                            instr->reg_arg_2 = new_reg;
                         }
                     }
                 }
@@ -416,7 +433,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 int found = FALSE;
                 for (int j = num_idents_false - 1; j >= 0; j--) {
                     if (strcmp(idents_false[j].ident, i2r.ident) == 0) {
-                        append_cmd(next, COMMAND_PHI, i2r.reg, idents_false[j].reg, FALSE, FALSE);
+                        inst = append_cmd(next, COMMAND_PHI, i2r.reg, idents_false[j].reg, FALSE, FALSE);
+                        add_ident(i2r.ident, inst->reg_out);
                         found = TRUE;
                         break;
                     }
@@ -427,7 +445,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                     if (oldi2r == NULL) {
                         continue;
                     }
-                    append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    inst = append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
                 }
             }
             for (int i = num_idents_false - 1; i >= 0; i--) {
@@ -445,7 +464,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                     if (oldi2r == NULL) {
                         continue;
                     }
-                    append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    inst = append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
                 }
             }
             free(idents_true);
@@ -455,56 +475,79 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             break;
         case FOR:
             {
+            emit_ir_helper(node->children[0], current);
+
             basic_block_t* for_cond_block = new_block();
             basic_block_t* for_body_block = new_block();
             basic_block_t* fnext = new_block();
 
-            emit_ir_helper(node->children[0], current);
-
-            struct continuation cond_cont = emit_ir_helper(node->children[1], for_cond_block);
-
+            // Dry run to find new idents
+            basic_block_t* dummy = new_block();
+            dummy->id=0;
+            int old_reg_counter = reg_counter;
             new_ident2reg_scope();
-            struct continuation body_cont = emit_ir_helper(node->children[3], for_body_block);
+            emit_ir_helper(node->children[1], dummy);
+            emit_ir_helper(node->children[3], dummy);
+            emit_ir_helper(node->children[2], dummy);
             struct ident2reg* idents = malloc(sizeof(struct ident2reg) * scope->len);
             int num_idents = scope->len;
             for (int i = 0; i < scope->len; i++) {
                 idents[i] = scope->entries[i];
             }
             pop_ident2reg_scope();
-            emit_ir_helper(node->children[2], for_body_block);
+            reg_counter = old_reg_counter;
 
-            append_br_cmd(for_cond_block, cond_cont.expr_value->reg_out, for_body_block->id, fnext->id);
-            append_cmd(for_body_block, COMMAND_JMP, for_cond_block->id, 0, FALSE, TRUE);
-
+            // Add PHI for cond
+            new_ident2reg_scope();
+            int total_phis = 0;
             for (int i = 0; i < num_idents; i++) {
                 struct ident2reg i2r = idents[i];
                 struct ident2reg* old_ir2 = find_reg(i2r.ident);
 
                 if (old_ir2 != NULL) {
-                    append_cmd(fnext, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE);
-                    int new_reg = prepend_cmd(for_cond_block, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE)->reg_out;
-                    for (int i = 0; i < for_cond_block->len; i++) {
-                        instruction_t instr = for_cond_block->instructions[i];
-                        if (instr.reg_arg_1 == i2r.reg) {
-                            instr.reg_arg_1 = new_reg;
-                        }
-                        if (instr.reg_arg_2 == i2r.reg) {
-                            instr.reg_arg_2 = new_reg;
-                        }
-                    }
+                    total_phis++;
+                }
+            }
+            for (int i = 0; i < num_idents; i++) {
+                struct ident2reg i2r = idents[i];
+                struct ident2reg* old_ir2 = find_reg(i2r.ident);
+
+                if (old_ir2 != NULL) {
+                    inst = append_cmd(for_cond_block, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
+                }
+            }
+
+            struct continuation cond_cont = emit_ir_helper(node->children[1], for_cond_block);
+            emit_ir_helper(node->children[3], for_body_block);
+            emit_ir_helper(node->children[2], for_body_block);
+            append_br_cmd(for_cond_block, cond_cont.expr_value->reg_out, for_body_block->id, fnext->id);
+            pop_ident2reg_scope();
+
+            // Add PHI for next block
+            for (int i = 0; i < num_idents; i++) {
+                struct ident2reg i2r = idents[i];
+                struct ident2reg* old_ir2 = find_reg(i2r.ident);
+
+                if (old_ir2 != NULL) {
+                    inst = append_cmd(fnext, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
                 }
             }
             free(idents);
+
+            append_cmd(for_body_block, COMMAND_JMP, for_cond_block->id, 0, FALSE, TRUE);
 
             current = fnext;
             break;
             }
         case VAR:
             {
-            // Return a dummy instruction that only has reg_out set
+            // let's just leak memory
             int varreg = find_reg(node->ref)->reg;
-            dummy.reg_out = varreg;
-            return (struct continuation){&dummy, current};
+            instruction_t* varinst = malloc(sizeof(instruction_t));
+            varinst->reg_out = varreg;
+            return (struct continuation){varinst, current};
             }
     }
 

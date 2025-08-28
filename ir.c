@@ -359,45 +359,63 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             basic_block_t* body_block = new_block();
             basic_block_t* wnext = new_block();
 
-            struct continuation cond_cont = emit_ir_helper(node->children[0], cond_block);
+            basic_block_t* dummy = new_block();
+            dummy->id = 0;
+            int old_reg_counter = reg_counter;
 
             new_ident2reg_scope();
-            struct continuation body_cont = emit_ir_helper(node->children[1], body_block);
+            emit_ir_helper(node->children[0], dummy);
+            emit_ir_helper(node->children[1], dummy);
             struct ident2reg* idents = malloc(sizeof(struct ident2reg) * scope->len);
             int num_idents = scope->len;
             for (int i = 0; i < scope->len; i++) {
                 idents[i] = scope->entries[i];
             }
             pop_ident2reg_scope();
+            reg_counter = old_reg_counter;
 
-            append_br_cmd(cond_block, cond_cont.expr_value->reg_out, body_block->id, wnext->id);
-            append_cmd(body_block, COMMAND_JMP, cond_block->id, 0, FALSE, TRUE);
-
+            // Add PHI for cond
+            new_ident2reg_scope();
+            int total_phis = 0;
             for (int i = 0; i < num_idents; i++) {
                 struct ident2reg i2r = idents[i];
                 struct ident2reg* old_ir2 = find_reg(i2r.ident);
 
                 if (old_ir2 != NULL) {
-                    append_cmd(wnext, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE);
-                    int new_reg = prepend_cmd(cond_block, COMMAND_PHI, i2r.reg, old_ir2->reg, FALSE, FALSE)->reg_out;
-                    for (int i = 1; i < cond_block->len; i++) {
-                        instruction_t* instr = &cond_block->instructions[i];
-                        if (instr->reg_arg_1 == i2r.reg && !instr->arg1_const) {
-                            instr->reg_arg_1 = new_reg;
-                        }
-                        if (instr->reg_arg_2 == i2r.reg && !instr->arg2_const) {
-                            instr->reg_arg_2 = new_reg;
-                        }
-                        if (instr->reg_arg_1 == old_ir2->reg && !instr->arg1_const) {
-                            instr->reg_arg_1 = new_reg;
-                        }
-                        if (instr->reg_arg_2 == old_ir2->reg && !instr->arg2_const) {
-                            instr->reg_arg_2 = new_reg;
-                        }
-                    }
+                    total_phis++;
+                }
+            }
+            for (int i = 0; i < num_idents; i++) {
+                struct ident2reg i2r = idents[i];
+                struct ident2reg* old_ir2 = find_reg(i2r.ident);
+
+                if (old_ir2 != NULL) {
+                    inst = append_cmd(cond_block, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
+
+                    // Total jank
+                    old_ir2->reg = inst->reg_out;
+                }
+            }
+
+            struct continuation cond_cont = emit_ir_helper(node->children[0], cond_block);
+            struct continuation body_cont = emit_ir_helper(node->children[1], body_block);
+            pop_ident2reg_scope();
+
+            // Add PHI for next block
+            for (int i = 0; i < num_idents; i++) {
+                struct ident2reg i2r = idents[i];
+                struct ident2reg* old_ir2 = find_reg(i2r.ident);
+
+                if (old_ir2 != NULL) {
+                    inst = append_cmd(wnext, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    add_ident(i2r.ident, inst->reg_out);
                 }
             }
             free(idents);
+
+            append_br_cmd(cond_block, cond_cont.expr_value->reg_out, body_block->id, wnext->id);
+            append_cmd(body_block, COMMAND_JMP, cond_block->id, 0, FALSE, TRUE);
 
             current = wnext;
             break;
@@ -515,6 +533,9 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 if (old_ir2 != NULL) {
                     inst = append_cmd(for_cond_block, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
                     add_ident(i2r.ident, inst->reg_out);
+
+                    // Total jank
+                    old_ir2->reg = inst->reg_out;
                 }
             }
 

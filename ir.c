@@ -66,7 +66,9 @@ void dump_blocks() {
                 break;
                 case COMMAND_PHI:
                 printf("PHI\t");
-                break;
+                printf("[@%d !%d] ", inst.reg_arg_1, inst.block_id_1);
+                printf("[@%d !%d]\n", inst.reg_arg_2, inst.block_id_2);
+                continue;
                 case COMMAND_MAX:
                 printf("MAX\t");
                 break;
@@ -391,6 +393,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
 
                 if (old_ir2 != NULL) {
                     inst = append_cmd(cond_block, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    inst->block_id_1 = body_block->id;
+                    inst->block_id_2 = current->id;
                     add_ident(i2r.ident, inst->reg_out);
 
                     // Total jank
@@ -452,6 +456,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 for (int j = num_idents_false - 1; j >= 0; j--) {
                     if (strcmp(idents_false[j].ident, i2r.ident) == 0) {
                         inst = append_cmd(next, COMMAND_PHI, i2r.reg, idents_false[j].reg, FALSE, FALSE);
+                        inst->block_id_1 = true_branch->id;
+                        inst->block_id_2 = false_branch->id;
                         add_ident(i2r.ident, inst->reg_out);
                         found = TRUE;
                         break;
@@ -464,6 +470,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                         continue;
                     }
                     inst = append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    inst->block_id_1 = true_branch->id;
+                    inst->block_id_2 = current->id;
                     add_ident(i2r.ident, inst->reg_out);
                 }
             }
@@ -483,6 +491,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                         continue;
                     }
                     inst = append_cmd(next, COMMAND_PHI, i2r.reg, oldi2r->reg, FALSE, FALSE);
+                    inst->block_id_1 = false_branch->id;
+                    inst->block_id_2 = current->id;
                     add_ident(i2r.ident, inst->reg_out);
                 }
             }
@@ -532,6 +542,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
 
                 if (old_ir2 != NULL) {
                     inst = append_cmd(for_cond_block, COMMAND_PHI, i2r.reg + total_phis, old_ir2->reg, FALSE, FALSE);
+                    inst->block_id_1 = for_body_block->id;
+                    inst->block_id_2 = current->id;
                     add_ident(i2r.ident, inst->reg_out);
 
                     // Total jank

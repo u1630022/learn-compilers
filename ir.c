@@ -28,10 +28,6 @@ void dump_blocks() {
     instruction_t inst;
     for (int i = 0; i < registry->len; i++) {
         block = registry->blocks[i];
-        if (block->id <= 0) {
-            // TODO actually remove these
-            continue;
-        }
         printf("block: %d\n", block->id);
         for (int j = 0; j < block->len; j++) {
             inst = block->instructions[j];
@@ -568,6 +564,23 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
     }
 
     return (struct continuation) {NULL, current};
+}
+
+void drop_empty_blocks() {
+    basic_block_t** new_blocks = malloc(sizeof(basic_block_t*) * registry->len);
+    int idx = 0;
+    for (int i = 0; i < registry->len; i++) {
+        if (registry->blocks[i]->len != 0 && registry->blocks[i]->id > 0) {
+            new_blocks[idx++] = registry->blocks[i];
+        } else {
+            free(registry->blocks[i]->instructions);
+            free(registry->blocks[i]);
+        }
+    }
+    free(registry->blocks);
+    registry->blocks = new_blocks;
+    registry->capacity = registry->len;
+    registry->len = idx;
 }
 
 basic_block_t* emit_ir(astnode_t *node) {

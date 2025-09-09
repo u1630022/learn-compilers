@@ -43,4 +43,5 @@ void init_ident2reg_scope();
 basic_block_t* new_block();
 int new_reg();
 basic_block_t* emit_ir(astnode_t*);
+void drop_empty_blocks();
 void dump_blocks();

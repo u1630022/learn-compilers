@@ -66,7 +66,7 @@ void dump_blocks() {
                 printf("[@%d !%d]\n", inst.reg_arg_2, inst.block_id_2);
                 continue; // Funny hack
                 case COMMAND_CMP:
-                printf("CMP\t");
+                printf("\tCMP\t");
                 break;
                 case COMMAND_SETZ:
                 printf("SETZ\t");
@@ -148,6 +148,22 @@ instruction_t* append_cmd(basic_block_t* block, enum command cmd, int id1, int i
 
     inst->cmd = cmd;
     inst->reg_out = new_reg();
+    inst->arg1_const = arg1_const;
+    inst->reg_arg_1 = id1;
+    inst->arg2_const = arg2_const;
+    inst->reg_arg_2 = id2;
+
+    return inst;
+}
+
+instruction_t* append_cmp_cmd(basic_block_t* block, int id1, int id2, int arg1_const, int arg2_const) {
+    if (block->len >= block->capacity) {
+        block->capacity = block->capacity * DEFAULT_EXPANSION;
+        block->instructions = realloc(block->instructions, sizeof(instruction_t) * block->capacity);
+    }
+    instruction_t* inst = &block->instructions[block->len++];
+
+    inst->cmd = COMMAND_CMP;
     inst->arg1_const = arg1_const;
     inst->reg_arg_1 = id1;
     inst->arg2_const = arg2_const;
@@ -357,27 +373,27 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                         inst = append_cmd(current, COMMAND_MOD, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case GT:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETG, inst->reg_out, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case GE:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETGE, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case LT:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETL, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case LE:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETLE, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case EQ:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETZ, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case NEQ:
-                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmp_cmd(current, left->reg_out, right->reg_out, FALSE, FALSE);
                         inst = append_cmd(current, COMMAND_SETNE, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                 }

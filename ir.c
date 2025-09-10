@@ -64,12 +64,30 @@ void dump_blocks() {
                 printf("PHI\t");
                 printf("[@%d !%d] ", inst.reg_arg_1, inst.block_id_1);
                 printf("[@%d !%d]\n", inst.reg_arg_2, inst.block_id_2);
-                continue;
-                case COMMAND_MAX:
-                printf("MAX\t");
+                continue; // Funny hack
+                case COMMAND_CMP:
+                printf("CMP\t");
                 break;
-                case COMMAND_EQ:
-                printf("EQ\t");
+                case COMMAND_SETZ:
+                printf("SETZ\t");
+                break;
+                case COMMAND_SETNE:
+                printf("SETNE\t");
+                break;
+                case COMMAND_SETG:
+                printf("SETG\t");
+                break;
+                case COMMAND_SETGE:
+                printf("SETGE\t");
+                break;
+                case COMMAND_SETL:
+                printf("SETL\t");
+                break;
+                case COMMAND_SETLE:
+                printf("SETLE\t");
+                break;
+                case COMMAND_END:
+                printf("\tEND\t");
                 break;
             }
             if (inst.arg1_const) {
@@ -189,6 +207,17 @@ instruction_t* append_br_cmd(basic_block_t* block, int reg_id, int block_id_1, i
     return inst;
 }
 
+instruction_t* append_end_cmd(basic_block_t* block) {
+    if (block->len >= block->capacity) {
+        block->capacity = block->capacity * DEFAULT_EXPANSION;
+        block->instructions = realloc(block->instructions, sizeof(instruction_t) * block->capacity);
+    }
+    instruction_t* inst = &block->instructions[block->len++];
+
+    inst->cmd = COMMAND_END;
+    return inst;
+}
+
 // Register tracking
 struct ident2reg {
     char* ident;
@@ -287,9 +316,26 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
         case EXPRESSION:
             if (node->op == NEG) {
                 inst = emit_ir_helper(node->children[0], current).expr_value;
-                inst = append_cmd(current, COMMAND_ADD, inst->reg_out, 1, FALSE, TRUE);
-                inst = append_cmd(current, COMMAND_MOD, inst->reg_out, 2, FALSE, TRUE);
-                return (struct continuation){inst, current};
+                basic_block_t* true_branch = new_block();
+                basic_block_t* false_branch = new_block();
+                basic_block_t* cont = new_block();
+
+                // TODO: need this hack everywhere that blocks are created
+                if (current->id == 0) {
+                    true_branch->id = 0;
+                    false_branch->id = 0;
+                    cont->id = 0;
+                }
+
+                append_br_cmd(current, inst->reg_out, true_branch->id, false_branch->id);
+                instruction_t* false_inst = append_cmd(true_branch, COMMAND_MOV, 0, 0, TRUE, FALSE);
+                instruction_t* true_inst = append_cmd(false_branch, COMMAND_MOV, 1, 0, TRUE, FALSE);
+                append_cmd(true_branch, COMMAND_JMP, cont->id, 0, FALSE, FALSE);
+                append_cmd(false_branch, COMMAND_JMP, cont->id, 0, FALSE, FALSE);
+                inst = append_cmd(cont, COMMAND_PHI, false_inst->reg_out, true_inst->reg_out, FALSE, FALSE);
+                inst->block_id_1 = true_branch->id;
+                inst->block_id_2 = false_branch->id;
+                return (struct continuation){inst, cont};
             } else {
                 instruction_t* left = emit_ir_helper(node->children[0], current).expr_value;
                 instruction_t* right = emit_ir_helper(node->children[1], current).expr_value;
@@ -303,6 +349,7 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                     case MUL:
                         inst = append_cmd(current, COMMAND_MUL, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
+                    // TODO: DIV and MOD should not be simple instructions
                     case DIV:
                         inst = append_cmd(current, COMMAND_DIV, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
@@ -310,32 +357,28 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                         inst = append_cmd(current, COMMAND_MOD, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case GT:
-                        inst = append_cmd(current, COMMAND_SUB, left->reg_out, right->reg_out, FALSE, FALSE);
-                        inst = append_cmd(current, COMMAND_MAX, inst->reg_out, 0, FALSE, TRUE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETG, inst->reg_out, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case GE:
-                        inst = append_cmd(current, COMMAND_SUB, left->reg_out, right->reg_out, FALSE, FALSE);
-                        inst = append_cmd(current, COMMAND_ADD, inst->reg_out, 1, FALSE, TRUE);
-                        inst = append_cmd(current, COMMAND_MAX, inst->reg_out, 0, FALSE, TRUE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETGE, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case LT:
-                        inst = append_cmd(current, COMMAND_SUB, left->reg_out, right->reg_out, FALSE, FALSE);
-                        inst = append_cmd(current, COMMAND_MUL, inst->reg_out, -1, FALSE, TRUE);
-                        inst = append_cmd(current, COMMAND_MAX, inst->reg_out, 0, FALSE, TRUE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETL, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case LE:
-                        inst = append_cmd(current, COMMAND_SUB, left->reg_out, right->reg_out, FALSE, FALSE);
-                        inst = append_cmd(current, COMMAND_MUL, inst->reg_out, -1, FALSE, TRUE);
-                        inst = append_cmd(current, COMMAND_ADD, inst->reg_out, 1, FALSE, TRUE);
-                        inst = append_cmd(current, COMMAND_MAX, inst->reg_out, 0, FALSE, TRUE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETLE, 0, 0, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case EQ:
-                        inst = append_cmd(current, COMMAND_EQ, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETZ, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                     case NEQ:
-                        inst = append_cmd(current, COMMAND_EQ, left->reg_out, right->reg_out, FALSE, FALSE);
-                        inst = append_cmd(current, COMMAND_ADD, inst->reg_out, 1, FALSE, TRUE);
-                        inst = append_cmd(current, COMMAND_MOD, inst->reg_out, 2, FALSE, TRUE);
+                        inst = append_cmd(current, COMMAND_CMP, left->reg_out, right->reg_out, FALSE, FALSE);
+                        inst = append_cmd(current, COMMAND_SETNE, left->reg_out, right->reg_out, FALSE, FALSE);
                         return (struct continuation){inst, current};
                 }
             }
@@ -356,6 +399,12 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             basic_block_t* cond_block = new_block();
             basic_block_t* body_block = new_block();
             basic_block_t* wnext = new_block();
+
+            if (current->id == 0) {
+                cond_block->id = 0;
+                body_block->id = 0;
+                wnext->id = 0;
+            }
 
             basic_block_t* dummy = new_block();
             dummy->id = 0;
@@ -403,8 +452,8 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             pop_ident2reg_scope();
             free(idents);
 
-            append_br_cmd(cond_block, cond_cont.expr_value->reg_out, body_block->id, wnext->id);
-            append_cmd(body_block, COMMAND_JMP, cond_block->id, 0, FALSE, TRUE);
+            append_br_cmd(cond_cont.control_flow_cont, cond_cont.expr_value->reg_out, body_block->id, wnext->id);
+            append_cmd(body_cont.control_flow_cont, COMMAND_JMP, cond_block->id, 0, FALSE, TRUE);
 
             current = wnext;
             break;
@@ -414,6 +463,13 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             basic_block_t* true_branch = new_block();
             basic_block_t* false_branch = new_block();
             basic_block_t* next = new_block();
+
+            if (current->id == 0) {
+                true_branch->id = 0;
+                false_branch->id = 0;
+                next->id = 0;
+            }
+
             new_ident2reg_scope();
             struct continuation true_cont = emit_ir_helper(node->children[1], true_branch);
             struct ident2reg* idents_true = malloc(sizeof(struct ident2reg) * scope->len);
@@ -494,6 +550,12 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             basic_block_t* for_body_block = new_block();
             basic_block_t* fnext = new_block();
 
+            if (current->id == 0) {
+                for_cond_block->id = 0;
+                for_body_block->id = 0;
+                fnext->id = 0;
+            }
+
             // Dry run to find new idents
             basic_block_t* dummy = new_block();
             dummy->id=0;
@@ -560,7 +622,7 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
     }
 
     if (node->next != NULL) {
-        emit_ir_helper(node->next, current);
+        return emit_ir_helper(node->next, current);
     }
 
     return (struct continuation) {NULL, current};
@@ -570,9 +632,21 @@ void drop_empty_blocks() {
     basic_block_t** new_blocks = malloc(sizeof(basic_block_t*) * registry->len);
     int idx = 0;
     for (int i = 0; i < registry->len; i++) {
-        if (registry->blocks[i]->len != 0 && registry->blocks[i]->id > 0) {
+        if (/* registry->blocks[i]->len != 0 && */ registry->blocks[i]->id > 0) {
             new_blocks[idx++] = registry->blocks[i];
         } else {
+            int id = registry->blocks[i]->id;
+            for (int j = 0; j < registry->len; j++) {
+                for (int k = 0; k < registry->blocks[i]->len; k++) {
+                    instruction_t* inst = &registry->blocks[i]->instructions[k];
+                    if (inst->block_id_1 == id) {
+                        inst->block_id_1 = inst->block_id_1 + 1;
+                    }
+                    if (inst->block_id_2 == id) {
+                        inst->block_id_2 = inst->block_id_2 + 1;
+                    }
+                }
+            }
             free(registry->blocks[i]->instructions);
             free(registry->blocks[i]);
         }
@@ -585,6 +659,7 @@ void drop_empty_blocks() {
 
 basic_block_t* emit_ir(astnode_t *node) {
     basic_block_t* block = new_block();
-    emit_ir_helper(node, block);
+    struct continuation c = emit_ir_helper(node, block);
+    append_end_cmd(c.control_flow_cont);
     return block;
 }

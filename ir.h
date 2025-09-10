@@ -10,8 +10,14 @@ enum command {
     COMMAND_BR,
     COMMAND_JMP,
     COMMAND_PHI,
-    COMMAND_MAX,
-    COMMAND_EQ,
+    COMMAND_CMP,
+    COMMAND_SETZ,
+    COMMAND_SETNE,
+    COMMAND_SETG,
+    COMMAND_SETGE,
+    COMMAND_SETL,
+    COMMAND_SETLE,
+    COMMAND_END,
 };
 
 typedef struct instruction {

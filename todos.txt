@@ -9,7 +9,13 @@ Semantic Analysis
 * Typechecking --done
 
 Lowering
-* Decide on an IR
+* Decide on an IR -- done
 
 Codegen
-* Brush up on x86-64
+* Brush up on x86-64 -- done
+* Instruction selection
+* Register allocation
+* PHI elimination
+
+Executable
+* ELF generation

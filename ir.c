@@ -416,12 +416,6 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
             basic_block_t* body_block = new_block();
             basic_block_t* wnext = new_block();
 
-            if (current->id == 0) {
-                cond_block->id = 0;
-                body_block->id = 0;
-                wnext->id = 0;
-            }
-
             basic_block_t* dummy = new_block();
             dummy->id = 0;
             int old_reg_counter = reg_counter;
@@ -463,6 +457,7 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 }
             }
 
+            append_cmd(current, COMMAND_JMP, cond_block->id, 0, FALSE, FALSE);
             struct continuation cond_cont = emit_ir_helper(node->children[0], cond_block);
             struct continuation body_cont = emit_ir_helper(node->children[1], body_block);
             pop_ident2reg_scope();
@@ -470,6 +465,12 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
 
             append_br_cmd(cond_cont.control_flow_cont, cond_cont.expr_value->reg_out, body_block->id, wnext->id);
             append_cmd(body_cont.control_flow_cont, COMMAND_JMP, cond_block->id, 0, FALSE, TRUE);
+
+            if (current->id == 0) {
+                cond_block->id = 0;
+                body_block->id = 0;
+                wnext->id = 0;
+            }
 
             current = wnext;
             break;
@@ -614,6 +615,7 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
                 }
             }
 
+            append_cmd(current, COMMAND_JMP, for_cond_block->id, 0, FALSE, FALSE);
             struct continuation cond_cont = emit_ir_helper(node->children[1], for_cond_block);
             emit_ir_helper(node->children[3], for_body_block);
             emit_ir_helper(node->children[2], for_body_block);

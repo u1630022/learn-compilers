@@ -149,7 +149,7 @@ int main() {
         init_block_registry();
         init_ident2reg_scope();
         emit_ir(root);
-        drop_empty_blocks();
+        postprocess_blocks();
         dump_blocks();
     } else {
         printf("no complete statement parsed\n");

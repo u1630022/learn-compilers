@@ -646,7 +646,68 @@ struct continuation emit_ir_helper(astnode_t *node, basic_block_t* current) {
     return (struct continuation) {NULL, current};
 }
 
-void drop_empty_blocks() {
+void sort_reverse_post_helper(basic_block_t* c, basic_block_t** order, int* idx, int* visited) {
+    for (int i = 0; i < registry->len; i++) {
+        if (visited[i] == 0) {
+            visited[i] = c->id;
+            break;
+        }
+        if (visited[i] == c->id) {
+            return;
+        }
+    }
+    int last_instruction_idx = c->len-1;
+    instruction_t inst = c->instructions[last_instruction_idx];
+    if (inst.cmd == COMMAND_JMP) {
+        int jump_id = inst.block_id_1;
+        basic_block_t* jump_block;
+        for (int i = 0; i < registry->len; i++) {
+            if (registry->blocks[i]->id == jump_id) {
+                jump_block = registry->blocks[i];
+            }
+        }
+        sort_reverse_post_helper(jump_block, order, idx, visited);
+    } else if (inst.cmd == COMMAND_BR) {
+        int jump_id_1 = inst.block_id_1;
+        int jump_id_2 = inst.block_id_2;
+        basic_block_t* jump_block_1;
+        basic_block_t* jump_block_2;
+        for (int i = 0; i < registry->len; i++) {
+            if (registry->blocks[i]->id == jump_id_1) {
+                jump_block_1 = registry->blocks[i];
+            }
+            if (registry->blocks[i]->id == jump_id_2) {
+                jump_block_2 = registry->blocks[i];
+            }
+        }
+        sort_reverse_post_helper(jump_block_2, order, idx, visited);
+        sort_reverse_post_helper(jump_block_1, order, idx, visited);
+    }
+
+    order[(*idx)++] = c;
+}
+
+void sort_reverse_post() {
+    if (registry->len < 1) {
+        return;
+    }
+    basic_block_t** post_order = malloc(sizeof(basic_block_t*) * registry->len);
+    basic_block_t** reverse_post_order = malloc(sizeof(basic_block_t*) * registry->len);
+    int* visited = calloc(sizeof(int), registry->len);
+    int idx = 0;
+    sort_reverse_post_helper(registry->blocks[0], post_order, &idx, visited);
+
+    for (int i = 0; i < registry->len; i++) {
+        reverse_post_order[i] = post_order[registry->len - i - 1];
+    }
+
+    free(registry->blocks);
+    registry->blocks = reverse_post_order;
+    registry->capacity = registry->len;
+    free(post_order);
+}
+
+void postprocess_blocks() {
     basic_block_t** new_blocks = malloc(sizeof(basic_block_t*) * registry->len);
     int idx = 0;
     for (int i = 0; i < registry->len; i++) {
@@ -673,6 +734,8 @@ void drop_empty_blocks() {
     registry->blocks = new_blocks;
     registry->capacity = registry->len;
     registry->len = idx;
+
+    sort_reverse_post();
 }
 
 basic_block_t* emit_ir(astnode_t *node) {

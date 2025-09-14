@@ -1,12 +1,5 @@
 #include <stdio.h>
 
-
-int main() {
-    int sum = calc(10);
-    printf("Sum is %d\n", sum);
-    return 0;
-}
-
 int calc(int rounds) {
     int sum = 0;
     for (int i = 0; i < rounds; i++) {
@@ -17,3 +10,10 @@ int calc(int rounds) {
 
     return sum;
 }
+
+int main() {
+    int sum = calc(10);
+    printf("Sum is %d\n", sum);
+    return 0;
+}
+

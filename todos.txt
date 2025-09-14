@@ -10,6 +10,7 @@ Semantic Analysis
 
 Lowering
 * Decide on an IR -- done
+* Get rid of mod and div ir instructions
 
 Codegen
 * Brush up on x86-64 -- done

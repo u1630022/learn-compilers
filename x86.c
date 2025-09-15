@@ -62,6 +62,7 @@ void write_assembly(struct program p) {
     fprintf(f, "\t.globl\t_start\n");
     fprintf(f, "_start:\n");
 
+    // Add instructions from program
     for (int i = 0; i < p.len; i++) {
         x86_t inst = p.instructions[i];
         fprintf(f, "\t%s", inst.name.name);
@@ -108,6 +109,11 @@ void write_assembly(struct program p) {
 
         fprintf(f, "\n");
     }
+
+    // Exit gracefully
+    fprintf(f, "\tmovq\t$60, %%rax\n");
+    fprintf(f, "\txorq\t%%rdi, %%rdi\n");
+    fprintf(f, "\tsyscall\n");
 }
 
 int main(int argc, char** argv) {

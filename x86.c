@@ -46,13 +46,6 @@ const struct reg_names r13 = { "r13", "r13d", "r13w", "r13b", NULL };
 const struct reg_names r14 = { "r14", "r14d", "r14w", "r14b", NULL };
 const struct reg_names r15 = { "r15", "r15d", "r15w", "r15b", NULL };
 
-// Example instruction
-x86_t mov_rax_rbx = {
-    movq,
-    {DIRECT_REG, 0, ax.name64, NULL, NULL, 0, 0},
-    {DIRECT_REG, 0, bx.name64, NULL, NULL, 0, 0},
-};
-
 void write_assembly(struct program p) {
     FILE* f = fopen("assembly.s", "w");
 
@@ -116,13 +109,3 @@ void write_assembly(struct program p) {
     fprintf(f, "\tsyscall\n");
 }
 
-int main(int argc, char** argv) {
-    struct program p;
-    x86_t* instructions = malloc(sizeof(x86_t) * 1);
-    instructions[0] = mov_rax_rbx;
-    p.instructions = instructions;
-    p.len = 1;
-    p.capacity = 1;
-
-    write_assembly(p);
-}

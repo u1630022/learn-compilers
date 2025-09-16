@@ -656,32 +656,12 @@ void sort_reverse_post_helper(basic_block_t* c, basic_block_t** order, int* idx,
             return;
         }
     }
-    int last_instruction_idx = c->len-1;
-    instruction_t inst = c->instructions[last_instruction_idx];
-    if (inst.cmd == COMMAND_JMP) {
-        int jump_id = inst.block_id_1;
-        basic_block_t* jump_block;
-        for (int i = 0; i < registry->len; i++) {
-            if (registry->blocks[i]->id == jump_id) {
-                jump_block = registry->blocks[i];
-            }
-        }
-        sort_reverse_post_helper(jump_block, order, idx, visited);
-    } else if (inst.cmd == COMMAND_BR) {
-        int jump_id_1 = inst.block_id_1;
-        int jump_id_2 = inst.block_id_2;
-        basic_block_t* jump_block_1;
-        basic_block_t* jump_block_2;
-        for (int i = 0; i < registry->len; i++) {
-            if (registry->blocks[i]->id == jump_id_1) {
-                jump_block_1 = registry->blocks[i];
-            }
-            if (registry->blocks[i]->id == jump_id_2) {
-                jump_block_2 = registry->blocks[i];
-            }
-        }
-        sort_reverse_post_helper(jump_block_2, order, idx, visited);
-        sort_reverse_post_helper(jump_block_1, order, idx, visited);
+    struct basic_blocks next = block_sucessors(c);
+    for (int i = 0; i < next.len; i++) {
+        sort_reverse_post_helper(next.blocks[i], order, idx, visited);
+    }
+    if (next.len > 0) {
+        free(next.blocks);
     }
 
     order[(*idx)++] = c;
@@ -736,6 +716,106 @@ void postprocess_blocks() {
     registry->len = idx;
 
     sort_reverse_post();
+}
+
+basic_block_t* block_by_id(int id) {
+    for (int i = 0; i < registry->len; i++) {
+        if (registry->blocks[i]->id == id) {
+            return registry->blocks[i];
+        }
+    }
+    return NULL;
+}
+
+struct basic_blocks block_sucessors(basic_block_t* block) {
+    struct basic_blocks val;
+    instruction_t final_inst = block->instructions[block->len - 1];
+    if (final_inst.cmd == COMMAND_JMP) {
+        val.len = 1;
+        val.blocks = malloc(sizeof(basic_block_t*));
+        val.blocks[0] = block_by_id(final_inst.block_id_1);
+        return val;
+    }
+    if (final_inst.cmd == COMMAND_BR) {
+        val.len = 2;
+        val.blocks = malloc(sizeof(basic_block_t*) * 2);
+        val.blocks[0] = block_by_id(final_inst.block_id_2);
+        val.blocks[1] = block_by_id(final_inst.block_id_1);
+        return val;
+    }
+    if (final_inst.cmd == COMMAND_END) {
+        val.len = 0;
+        return val;
+    }
+    printf("This should never happen\n");
+    exit(1);
+}
+
+struct basic_blocks block_predecessors(basic_block_t* block) {
+    struct basic_blocks val;
+    val.blocks = malloc(sizeof(basic_block_t*) * 2);
+
+    struct basic_blocks candidates;
+    for (int i = 0; i < registry->len; i++) {
+        candidates = block_sucessors(registry->blocks[i]);
+        for (int j = 0; j < candidates.len; j++) {
+            if (candidates.blocks[j]->id == block->id) {
+                val.blocks[val.len++] = registry->blocks[i];
+            }
+        }
+        free(candidates.blocks);
+    }
+
+    return val;
+}
+
+void move_from_phi(basic_block_t* block, int move_to, int move_from) {
+    if (block == NULL) {
+        printf("This should never happen 2\n");
+        exit(1);
+    }
+
+    if (block->len >= block->capacity) {
+        block->capacity = block->capacity * DEFAULT_EXPANSION;
+        block->instructions = realloc(block->instructions, sizeof(instruction_t) * block->capacity);
+    }
+
+    // Move jmp, br or end to be last
+    block->len++;
+    block->instructions[block->len - 1] = block->instructions[block->len - 2];
+
+    // Add mov instruction
+    instruction_t mov = {
+        COMMAND_MOV, move_to, move_from, 0, FALSE, FALSE, 0, 0
+    };
+    block->instructions[block->len - 2] = mov;
+}
+
+void drop_phis(basic_block_t* block, int count) {
+    block->len = block->len - count;
+
+    for (int i = 0; i < block->len; i++) {
+        block->instructions[i] = block->instructions[i + count];
+    }
+}
+
+void remove_phis() {
+    for (int i = 0; i < registry->len; i++) {
+        int more_phis = TRUE;
+        int idx = 0;
+        basic_block_t* block = registry->blocks[i];
+        while (more_phis) {
+            instruction_t inst = block->instructions[idx++];
+            if (inst.cmd == COMMAND_PHI) {
+                move_from_phi(block_by_id(inst.block_id_1), inst.reg_out, inst.reg_arg_1);
+                move_from_phi(block_by_id(inst.block_id_2), inst.reg_out, inst.reg_arg_2);
+            } else {
+                more_phis = FALSE;
+            }
+        }
+
+        drop_phis(block, idx - 1);
+    }
 }
 
 basic_block_t* emit_ir(astnode_t *node) {

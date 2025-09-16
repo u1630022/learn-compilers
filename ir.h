@@ -44,6 +44,11 @@ struct block_registry {
     basic_block_t** blocks;
 };
 
+struct basic_blocks {
+    basic_block_t** blocks;
+    int len;
+};
+
 void init_block_registry();
 void init_ident2reg_scope();
 basic_block_t* new_block();
@@ -51,3 +56,7 @@ int new_reg();
 basic_block_t* emit_ir(astnode_t*);
 void postprocess_blocks();
 void dump_blocks();
+basic_block_t* block_by_id(int id);
+struct basic_blocks block_sucessors(basic_block_t* block);
+struct basic_blocks block_predecessors(basic_block_t* block);
+void remove_phis();

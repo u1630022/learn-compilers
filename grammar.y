@@ -150,6 +150,7 @@ int main() {
         init_ident2reg_scope();
         emit_ir(root);
         postprocess_blocks();
+        remove_phis();
         dump_blocks();
     } else {
         printf("no complete statement parsed\n");

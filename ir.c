@@ -753,6 +753,7 @@ struct basic_blocks block_sucessors(basic_block_t* block) {
 
 struct basic_blocks block_predecessors(basic_block_t* block) {
     struct basic_blocks val;
+    val.len = 0;
     val.blocks = malloc(sizeof(basic_block_t*) * 2);
 
     struct basic_blocks candidates;
@@ -763,7 +764,9 @@ struct basic_blocks block_predecessors(basic_block_t* block) {
                 val.blocks[val.len++] = registry->blocks[i];
             }
         }
-        free(candidates.blocks);
+        if (candidates.len > 0) {
+            free(candidates.blocks);
+        }
     }
 
     return val;
@@ -823,4 +826,8 @@ basic_block_t* emit_ir(astnode_t *node) {
     struct continuation c = emit_ir_helper(node, block);
     append_end_cmd(c.control_flow_cont);
     return block;
+}
+
+struct block_registry* get_registry() {
+    return registry;
 }

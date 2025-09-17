@@ -1,3 +1,6 @@
+#ifndef irh
+#define irh
+
 #include "ast.h"
 
 enum command {
@@ -60,3 +63,6 @@ basic_block_t* block_by_id(int id);
 struct basic_blocks block_sucessors(basic_block_t* block);
 struct basic_blocks block_predecessors(basic_block_t* block);
 void remove_phis();
+struct block_registry* get_registry();
+
+#endif

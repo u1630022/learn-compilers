@@ -1,6 +1,8 @@
 #ifndef x86
 #define x86
 
+#include "ir.h"
+
 struct x86_name {
     char* name;
     char suffix;
@@ -18,6 +20,8 @@ enum optype {
     IMMEDIATE,
     DIRECT_REG,
     INDIRECT_REG,
+    LABEL,
+    NONE,
     SSA,
 };
 
@@ -27,6 +31,7 @@ struct operand {
     char* baseReg; // or direct reg
     char* indexReg;
     char* offsetLabel;
+    char* label;
     int offset;
     int ssa_num; // if we're still in ssa form
 };
@@ -37,12 +42,40 @@ typedef struct x86_instruction {
     struct operand dest;
 } x86_t;
 
+typedef struct {
+    union {
+        x86_t* instruction;
+        char* label;
+    } u;
+    int isInst;
+} inst_or_label;
+
 struct program {
+    inst_or_label* lines;
+    int len;
+    int capacity;
+};
+
+struct iblock {
+    int id;
+    int* successor_ids;
+    int num_successors;
+    int* predeccesors_ids;
+    int num_predeccesors;
     x86_t* instructions;
     int len;
     int capacity;
 };
 
+struct iblock_registry {
+    struct iblock* iblocks;
+    int capacity;
+    int len;
+};
+
+struct iblock_registry* select_instructions(struct block_registry*);
+struct iblock* iblock_by_id(struct iblock_registry, int id);
+struct program build_program(struct iblock_registry*);
 void write_assembly(struct program);
 
 #endif

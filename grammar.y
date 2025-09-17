@@ -4,6 +4,7 @@
     #include "lex.yy.h"
     #include "semantics.h"
     #include "ir.h"
+    #include "x86.h"
     void yyerror(char const *);
 }
 
@@ -152,6 +153,7 @@ int main() {
         postprocess_blocks();
         remove_phis();
         dump_blocks();
+        write_assembly(build_program(select_instructions(get_registry())));
     } else {
         printf("no complete statement parsed\n");
     }

@@ -153,7 +153,12 @@ int main() {
         postprocess_blocks();
         remove_phis();
         dump_blocks();
-        write_assembly(build_program(select_instructions(get_registry())));
+
+        struct iblock_registry* ireg = select_instructions(get_registry());
+        init_liveness_reg();
+        compute_liveness(*ireg);
+        dump_liveness();
+        write_assembly(build_program(ireg));
     } else {
         printf("no complete statement parsed\n");
     }

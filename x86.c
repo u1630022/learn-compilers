@@ -12,31 +12,31 @@
 #endif
 
 // instruction mnemonics
-const struct x86_name movq  = {"mov",  'q'};
-const struct x86_name xorq  = {"xor",  'q'};
-const struct x86_name subq  = {"sub",  'q'};
-const struct x86_name leaq  = {"lea",  'q'};
-const struct x86_name addq  = {"add",  'q'};
-const struct x86_name cmpq  = {"cmp",  'q'};
-const struct x86_name imulq = {"imul", 'q'};
+const struct x86_name movq  = {"mov",  'q', 2};
+const struct x86_name xorq  = {"xor",  'q', 2};
+const struct x86_name subq  = {"sub",  'q', 2};
+const struct x86_name leaq  = {"lea",  'q', 2};
+const struct x86_name addq  = {"add",  'q', 2};
+const struct x86_name cmpq  = {"cmp",  'q', 0};
+const struct x86_name imulq = {"imul", 'q', 2};
 
-const struct x86_name jmp  = {"jmp", 0};
-const struct x86_name je   = {"je",  0};
-const struct x86_name jne  = {"jne", 0};
-const struct x86_name jl   = {"jl",  0};
-const struct x86_name jle  = {"jle", 0};
-const struct x86_name jg   = {"jg",  0};
-const struct x86_name jge  = {"jge", 0};
+const struct x86_name jmp  = {"jmp", 0, 0};
+const struct x86_name je   = {"je",  0, 0};
+const struct x86_name jne  = {"jne", 0, 0};
+const struct x86_name jl   = {"jl",  0, 0};
+const struct x86_name jle  = {"jle", 0, 0};
+const struct x86_name jg   = {"jg",  0, 0};
+const struct x86_name jge  = {"jge", 0, 0};
 
-const struct x86_name setz   = {"setz",  0};
-const struct x86_name setne  = {"setne", 0};
-const struct x86_name setl   = {"setl",  0};
-const struct x86_name setle  = {"setle", 0};
-const struct x86_name setg   = {"setg",  0};
-const struct x86_name setge  = {"setge", 0};
-const struct x86_name testq  = {"test", 'q'};
+const struct x86_name setz   = {"setz",  0, 1};
+const struct x86_name setne  = {"setne", 0, 1};
+const struct x86_name setl   = {"setl",  0, 1};
+const struct x86_name setle  = {"setle", 0, 1};
+const struct x86_name setg   = {"setg",  0, 1};
+const struct x86_name setge  = {"setge", 0, 1};
+const struct x86_name testq  = {"test", 'q', 0};
 
-const struct x86_name syscall  = {"syscall", 0};
+const struct x86_name syscall  = {"syscall", 0, 0};
 
 // registers
 const struct reg_names ax =  { "rax", "eax",  "ax",   "al",  "ah" };
@@ -502,4 +502,257 @@ struct program build_program(struct iblock_registry* ireg) {
     }
 
     return p;
+}
+
+struct instruction_id {
+    int block_id;
+    int block_offset;
+};
+
+struct int_set {
+    int len;
+    int capacity;
+    int* values;
+};
+
+struct int_set new_int_set() {
+    struct int_set s;
+    s.len = 0;
+    s.capacity = DEFAULT_CAPACITY;
+    s.values = malloc(sizeof(int) * s.capacity);
+    return s;
+}
+
+struct int_set clone_int_set(struct int_set s) {
+    struct int_set c;
+    c.len = s.len;
+    c.capacity = s.len;
+    c.values = malloc(sizeof(int) * c.capacity);
+    for (int i = 0; i < s.len; i++) {
+        c.values[i] = s.values[i];
+    }
+    return c;
+}
+
+int set_contains(struct int_set s, int v) {
+    for (int i = 0; i < s.len; i++) {
+        if (s.values[i] == v) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+void set_add(struct int_set* s, int v) {
+    if (s->len >= s->capacity) {
+        s->capacity = s->capacity * DEFAULT_EXPANSION;
+        s->values = realloc(s->values, sizeof(int) * s->capacity);
+    }
+
+
+    if (set_contains(*s, v)) {
+        return;
+    }
+
+    s->values[s->len++] = v;
+}
+
+void set_remove(struct int_set* s, int v) {
+    int remove_idx = -1;
+    for (int i = 0; i < s->len; i++) {
+        if (s->values[i] == v) {
+            remove_idx = i;
+            break;
+        }
+    }
+
+    if (remove_idx == -1) {
+        return;
+    }
+
+    for (int i = remove_idx; i < s->len - 1; i++) {
+        s->values[i] = s->values[i + 1];
+    }
+
+    s->len--;
+}
+
+void set_union(struct int_set source, struct int_set destination) {
+    int new_len_bound = source.len + destination.len;
+
+    if (new_len_bound >= destination.capacity) {
+        destination.capacity = new_len_bound * DEFAULT_EXPANSION;
+        destination.values = realloc(destination.values, sizeof(int) * destination.capacity);
+    }
+
+    int idx = destination.len;
+    for (int i = 0; i < source.len; i++) {
+        if (! set_contains(destination, source.values[i])) {
+            destination.values[idx++] = source.values[i];
+            destination.len++;
+        }
+    }
+}
+
+int set_eq(struct int_set s1, struct int_set s2) {
+    if (s1.len != s2.len) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < s1.len; i++) {
+        if (! set_contains(s2, s1.values[i])) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+void set_print(struct int_set s) {
+    if (s.len == 0) {
+        printf("{}");
+        return;
+    }
+
+    printf("{ ");
+    for (int i = 0; i < s.len - 1; i++) {
+        printf("%d, ", s.values[i]);
+    }
+    printf("%d }", s.values[s.len - 1]);
+}
+
+struct liveness {
+    struct instruction_id id;
+    struct int_set live_vregs;
+};
+
+struct liveness_registry {
+    int len;
+    int capacity;
+    struct liveness* values;
+};
+
+struct liveness_registry alive;
+
+void init_liveness_reg() {
+    alive.len = 0;
+    alive.capacity = DEFAULT_CAPACITY;
+    alive.values = malloc(sizeof(struct liveness) * alive.capacity);
+}
+
+struct liveness* get_liveness(struct instruction_id id) {
+    for (int i = 0; i < alive.len; i++) {
+        if (alive.values[i].id.block_id == id.block_id &&
+            alive.values[i].id.block_offset == id.block_offset) {
+            return &alive.values[i];
+        }
+    }
+
+    return NULL;
+}
+
+// Returns TRUE if liveness was modified
+int add_liveness(struct liveness live) {
+    int oldIdx = -1;
+    struct liveness* oldLive = get_liveness(live.id);
+    if (oldLive != NULL) {
+        int vregs_eq = set_eq(oldLive->live_vregs, live.live_vregs);
+        free(oldLive->live_vregs.values);
+        *oldLive = live;
+        return !vregs_eq;
+    }
+
+    if (alive.len >= alive.capacity) {
+        alive.capacity = alive.capacity * DEFAULT_EXPANSION;
+        alive.values = realloc(alive.values, sizeof(struct liveness) * alive.capacity);
+    }
+
+    alive.values[alive.len++] = live;
+    return TRUE;
+}
+
+// Returns TRUE if block liveness was changed
+int compute_liveness_for_block(struct iblock_registry ireg, struct iblock b) {
+    int bid = b.id;
+    int changed = FALSE;
+    struct int_set cur_live = new_int_set();
+    for (int i = 0; i < b.num_successors; i++) {
+        struct instruction_id iid = {*b.successor_ids, 0};
+        struct liveness* live = get_liveness(iid);
+        if (live != NULL) {
+            set_union(live->live_vregs, cur_live);
+        }
+    }
+
+    for (int offset = b.len - 1; offset >= 0; offset--) {
+        struct x86_instruction inst = b.instructions[offset];
+        struct instruction_id iid = {bid, offset};
+
+        if (inst.source.t != SSA && inst.dest.t != SSA) {
+            // Maybe this doesn't even matter
+            // struct liveness li = {iid, clone_int_set(cur_live)};
+            // add_liveness(li);
+            continue;
+        }
+
+        int defined_vreg  = -1;
+        int used_vreg1    = -1;
+        int used_vreg2    = -1;
+
+        if (inst.name.mutates == 0 && inst.source.t == SSA) {
+            used_vreg1 = inst.source.ssa_num;
+        }
+        if (inst.name.mutates == 0 && inst.dest.t == SSA) {
+            used_vreg2 = inst.dest.ssa_num;
+        }
+        if (inst.name.mutates == 1 && inst.source.t == SSA) {
+            defined_vreg = inst.source.ssa_num;
+        }
+        if (inst.name.mutates == 2 && inst.source.t == SSA) {
+            used_vreg1 = inst.source.ssa_num;
+        }
+        if (inst.name.mutates == 2 && inst.dest.t == SSA) {
+            defined_vreg = inst.dest.ssa_num;
+        }
+
+        if (used_vreg1 != -1) {
+            set_add(&cur_live, used_vreg1);
+        }
+        if (used_vreg2 != -1) {
+            set_add(&cur_live, used_vreg2);
+        }
+        if (defined_vreg != -1) {
+            set_remove(&cur_live, defined_vreg);
+        }
+
+        struct liveness li = {iid, clone_int_set(cur_live)};
+        changed |= add_liveness(li);
+    }
+    return changed;
+}
+
+void compute_liveness(struct iblock_registry ireg) {
+    int iters = 0;
+    while (TRUE) {
+        // Blocks should aleady be in reverse post order, so we just go back to front
+        int changed = FALSE;
+        for (int block_idx = ireg.len - 1; block_idx >= 0; block_idx--) {
+            struct iblock b = ireg.iblocks[block_idx];
+            changed |= compute_liveness_for_block(ireg, b);
+        }
+
+        if (!changed || ++iters > 10) {
+            break;
+        }
+    }
+}
+
+void dump_liveness() {
+    printf("\nLiveness:\n");
+    for (int i = 0; i < alive.len; i++) {
+        struct liveness l = alive.values[i];
+        printf("Block: %d\tOffset: %d\t", l.id.block_id, l.id.block_offset);
+        set_print(l.live_vregs);
+        printf("\n");
+    }
 }

@@ -6,6 +6,7 @@
 struct x86_name {
     char* name;
     char suffix;
+    short mutates; // 1 for first reg 2 for second reg 0 for doesn't mutate
 };
 
 struct reg_names {
@@ -77,5 +78,9 @@ struct iblock_registry* select_instructions(struct block_registry*);
 struct iblock* iblock_by_id(struct iblock_registry, int id);
 struct program build_program(struct iblock_registry*);
 void write_assembly(struct program);
+
+void init_liveness_reg();
+void compute_liveness(struct iblock_registry ireg);
+void dump_liveness();
 
 #endif

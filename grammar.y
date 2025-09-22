@@ -158,6 +158,10 @@ int main() {
         init_liveness_reg();
         compute_liveness(*ireg);
         dump_liveness();
+
+        build_graph();
+        colour();
+        print_degrees();
         write_assembly(build_program(ireg));
     } else {
         printf("no complete statement parsed\n");

@@ -83,4 +83,8 @@ void init_liveness_reg();
 void compute_liveness(struct iblock_registry ireg);
 void dump_liveness();
 
+void build_graph();
+void print_degrees();
+void colour();
+
 #endif

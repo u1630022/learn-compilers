@@ -57,6 +57,9 @@ const struct reg_names r13 = { "r13", "r13d", "r13w", "r13b", NULL };
 const struct reg_names r14 = { "r14", "r14d", "r14w", "r14b", NULL };
 const struct reg_names r15 = { "r15", "r15d", "r15w", "r15b", NULL };
 
+const struct reg_names* gen_regs[14] = {&ax, &bx, &cx, &dx, &si, &di, &r8, &r9,
+                                        &r10, &r11, &r12, &r13, &r14, &r15};
+
 void write_assembly(struct program p) {
     FILE* f = fopen("assembly.s", "w");
 
@@ -754,5 +757,186 @@ void dump_liveness() {
         printf("Block: %d\tOffset: %d\t", l.id.block_id, l.id.block_offset);
         set_print(l.live_vregs);
         printf("\n");
+    }
+}
+
+struct gnode {
+    int ssa_num;
+    struct reg_names* assignment;
+    int num_neighbours;
+    int neighbour_capacity;
+    struct gnode** neighbours;
+};
+
+struct reg_graph {
+    int num_nodes;
+    int capacity;
+    struct gnode** nodes;
+};
+
+struct reg_graph graph;
+
+void init_reg_graph() {
+    graph.num_nodes = 0;
+    graph.capacity = DEFAULT_CAPACITY;
+    graph.nodes = malloc(sizeof(struct gnode *) * graph.capacity);
+}
+
+struct gnode * add_node(int ssa_num) {
+    if (graph.num_nodes >= graph.capacity) {
+        graph.capacity = graph.capacity * DEFAULT_EXPANSION;
+        graph.nodes = realloc(graph.nodes, sizeof(struct gnode *) * graph.capacity);
+    }
+
+    struct gnode* n = malloc(sizeof(struct gnode));
+    n->ssa_num = ssa_num;
+    n->assignment = NULL; // no assignment
+    n->num_neighbours = 0;
+    n->neighbour_capacity = 2;
+    n->neighbours = malloc(sizeof(struct gnode *) * n->neighbour_capacity);
+    graph.nodes[graph.num_nodes++] = n;
+
+    return n;
+}
+
+struct gnode * node_by_reg(int ssa_num) {
+    for (int i = 0; i < graph.num_nodes; i++) {
+        struct gnode* candidate = graph.nodes[i];
+        if (candidate->ssa_num == ssa_num) {
+            return candidate;
+        }
+    }
+
+    return NULL;
+}
+
+void add_neighbour(struct gnode* from, struct gnode* to) {
+    if (from == to) {
+        printf("this should never happen\n");
+        exit(1);
+    }
+
+    // Check if this edge already exists
+    for (int i = 0; i < from->num_neighbours; i++) {
+        if (from->neighbours[i] == to) {
+            return;
+        }
+    }
+
+    if (from->num_neighbours >= from->neighbour_capacity) {
+        from->neighbour_capacity = from->neighbour_capacity * DEFAULT_EXPANSION;
+        from->neighbours = realloc(from->neighbours, sizeof(struct gnode *) * from->neighbour_capacity);
+    }
+    from->neighbours[from->num_neighbours++] = to;
+
+    if (to->num_neighbours >= to->neighbour_capacity) {
+        to->neighbour_capacity = to->neighbour_capacity * DEFAULT_EXPANSION;
+        to->neighbours = realloc(to->neighbours, sizeof(struct gnode *) * to->neighbour_capacity);
+    }
+    to->neighbours[to->num_neighbours++] = from;
+}
+
+void add_edge(int ssa1, int ssa2) {
+    struct gnode* n1 = node_by_reg(ssa1);
+    if (n1 == NULL) {
+        n1 = add_node(ssa1);
+    }
+    struct gnode* n2 = node_by_reg(ssa2);
+    if (n2 == NULL) {
+        n2 = add_node(ssa2);
+    }
+
+    add_neighbour(n1, n2);
+}
+
+void add_edges(struct int_set s) {
+    for (int i = 0; i < s.len - 1; i++) {
+        for (int j = i + 1; j < s.len; j++) {
+            int vreg1 = s.values[i];
+            int vreg2 = s.values[j];
+            add_edge(vreg1, vreg2);
+        }
+    }
+}
+
+void build_graph() {
+    init_reg_graph();
+    for (int i = 0; i < alive.len; i++) {
+        struct liveness l = alive.values[i];
+        add_edges(l.live_vregs);
+    }
+}
+
+void print_degrees() {
+    for (int i = 0; i < graph.num_nodes; i++) {
+        struct gnode* n = graph.nodes[i];
+        printf("Vreg %d\t| %d neighbours\t| colour: %s\n", n->ssa_num, n->num_neighbours, n->assignment->name64);
+    }
+}
+
+void colour_helper(struct gnode* root) {
+    if (root->assignment != NULL) {
+        // This node has already been coloured
+        return;
+    }
+
+    struct reg_names* neighbour_regs[14] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                                            NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+
+    for (int i = 0; i < root->num_neighbours; i++) {
+        struct gnode* neighbour = root->neighbours[i];
+        if (neighbour->assignment != NULL) {
+            int placed = FALSE;
+            for (int j = 0; j < 14; j++) {
+                if (neighbour_regs[j] == neighbour->assignment) {
+                    placed = TRUE;
+                    break;
+                }
+                if (neighbour_regs[j] == NULL) {
+                    placed = TRUE;
+                    neighbour_regs[j] = neighbour->assignment;
+                    break;
+                }
+            }
+            if (!placed) {
+                printf("Ran out of registers!!!\n");
+                exit(1);
+            }
+        }
+    }
+
+
+    for (int i = 0; i < 14; i++) {
+        const struct reg_names* candidate_reg = gen_regs[i];
+        int isAvailable = TRUE;
+        for (int j = 0; j < 14; j++) {
+            if (neighbour_regs[j] == NULL) {
+                break;
+            }
+
+            if (neighbour_regs[j] == candidate_reg) {
+                isAvailable = FALSE;
+                break;
+            }
+        }
+
+        if (isAvailable) {
+            root->assignment = candidate_reg;
+            break;
+        }
+    }
+
+    for (int i = 0; i < root->num_neighbours; i++) {
+        struct gnode* neighbour = root->neighbours[i];
+        colour_helper(neighbour);
+    }
+}
+
+void colour() {
+    for (int i = 0; i < graph.num_nodes; i++) {
+        struct gnode* n = graph.nodes[i];
+        if (n->assignment == NULL) {
+            colour_helper(n);
+        }
     }
 }

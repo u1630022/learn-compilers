@@ -66,6 +66,8 @@ void write_assembly(struct program p) {
 
     // Add the required start info
     fprintf(f, "\t.file\t\"assembly.cm\"\n");
+    fprintf(f, "\t.data\n");
+    fprintf(f, "format: .asciz \"result: %%d\\n\"\n");
     fprintf(f, "\t.text\n");
     fprintf(f, "\t.globl\t_start\n");
     fprintf(f, "_start:\n");
@@ -136,6 +138,13 @@ void write_assembly(struct program p) {
 
         fprintf(f, "\n");
     }
+
+    // print result call
+    // TODO don't guess that the result is in rax !!!
+    fprintf(f, "\tmovq\t%%rax, %%rsi\n");
+    fprintf(f, "\tlea\tformat(%%rip), %%rdi\n");
+    fprintf(f, "\txor\t%%eax, %%eax\n");
+    fprintf(f, "\tcall\tprintf\n");
 
     // Exit gracefully
     fprintf(f, "\tmovq\t$60, %%rax\n");
@@ -297,8 +306,8 @@ struct iblock select_instructions_for_block(basic_block_t* bb) {
             break;
         case COMMAND_CMP:
             inst.name = cmpq;
-            inst.source = make_ssa(binst.reg_arg_1);
-            inst.dest = make_ssa(binst.reg_arg_2);
+            inst.source = make_ssa(binst.reg_arg_2);
+            inst.dest = make_ssa(binst.reg_arg_1);
             append_x86(&ib, inst);
             break;
         case COMMAND_SETZ:

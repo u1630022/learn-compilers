@@ -1,6 +1,7 @@
 .PHONY: run
 .PHONY: clean
 .PHONY: loops
+.PHONY: exec
 
 lang: grammar.y lexer.lex ast.c semantics.c ir.c x86.c
 	@bison -H grammar.y
@@ -15,6 +16,12 @@ run: lang
 
 loops: lang
 	@cat cases/loops.cm | ./lang
+
+exec: lang
+	@cat cases/loops.cm | ./lang > /dev/null
+	@as assembly.s
+	@ld -dynamic-linker /lib64/ld-linux-x86-64.so.2 -lc -o prog a.out
+	@./prog
 
 clean:
 	@rm -f ./lang

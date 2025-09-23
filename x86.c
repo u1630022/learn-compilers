@@ -2,6 +2,7 @@
 #include "ir.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define DEFAULT_CAPACITY 5
 #define DEFAULT_EXPANSION 2
@@ -12,31 +13,31 @@
 #endif
 
 // instruction mnemonics
-const struct x86_name movq  = {"mov",  'q', 2};
-const struct x86_name xorq  = {"xor",  'q', 2};
-const struct x86_name subq  = {"sub",  'q', 2};
-const struct x86_name leaq  = {"lea",  'q', 2};
-const struct x86_name addq  = {"add",  'q', 2};
-const struct x86_name cmpq  = {"cmp",  'q', 0};
-const struct x86_name imulq = {"imul", 'q', 2};
+const struct x86_name movq  = {"mov",  'q', 2, FALSE};
+const struct x86_name xorq  = {"xor",  'q', 2, TRUE};
+const struct x86_name subq  = {"sub",  'q', 2, TRUE};
+const struct x86_name leaq  = {"lea",  'q', 2, TRUE};
+const struct x86_name addq  = {"add",  'q', 2, TRUE};
+const struct x86_name cmpq  = {"cmp",  'q', 0, FALSE};
+const struct x86_name imulq = {"imul", 'q', 2, TRUE};
 
-const struct x86_name jmp  = {"jmp", 0, 0};
-const struct x86_name je   = {"je",  0, 0};
-const struct x86_name jne  = {"jne", 0, 0};
-const struct x86_name jl   = {"jl",  0, 0};
-const struct x86_name jle  = {"jle", 0, 0};
-const struct x86_name jg   = {"jg",  0, 0};
-const struct x86_name jge  = {"jge", 0, 0};
+const struct x86_name jmp  = {"jmp", 0, 0, FALSE};
+const struct x86_name je   = {"je",  0, 0, FALSE};
+const struct x86_name jne  = {"jne", 0, 0, FALSE};
+const struct x86_name jl   = {"jl",  0, 0, FALSE};
+const struct x86_name jle  = {"jle", 0, 0, FALSE};
+const struct x86_name jg   = {"jg",  0, 0, FALSE};
+const struct x86_name jge  = {"jge", 0, 0, FALSE};
 
-const struct x86_name setz   = {"setz",  0, 1};
-const struct x86_name setne  = {"setne", 0, 1};
-const struct x86_name setl   = {"setl",  0, 1};
-const struct x86_name setle  = {"setle", 0, 1};
-const struct x86_name setg   = {"setg",  0, 1};
-const struct x86_name setge  = {"setge", 0, 1};
-const struct x86_name testq  = {"test", 'q', 0};
+const struct x86_name setz   = {"setz",  0, 1, FALSE};
+const struct x86_name setne  = {"setne", 0, 1, FALSE};
+const struct x86_name setl   = {"setl",  0, 1, FALSE};
+const struct x86_name setle  = {"setle", 0, 1, FALSE};
+const struct x86_name setg   = {"setg",  0, 1, FALSE};
+const struct x86_name setge  = {"setge", 0, 1, FALSE};
+const struct x86_name testq  = {"test", 'q', 0, FALSE};
 
-const struct x86_name syscall  = {"syscall", 0, 0};
+const struct x86_name syscall  = {"syscall", 0, 0, FALSE};
 
 // registers
 const struct reg_names ax =  { "rax", "eax",  "ax",   "al",  "ah" };
@@ -580,19 +581,19 @@ void set_remove(struct int_set* s, int v) {
     s->len--;
 }
 
-void set_union(struct int_set source, struct int_set destination) {
-    int new_len_bound = source.len + destination.len;
+void set_union(struct int_set source, struct int_set* destination) {
+    int new_len_bound = source.len + destination->len;
 
-    if (new_len_bound >= destination.capacity) {
-        destination.capacity = new_len_bound * DEFAULT_EXPANSION;
-        destination.values = realloc(destination.values, sizeof(int) * destination.capacity);
+    if (new_len_bound >= destination->capacity) {
+        destination->capacity = new_len_bound * DEFAULT_EXPANSION;
+        destination->values = realloc(destination->values, sizeof(int) * destination->capacity);
     }
 
-    int idx = destination.len;
+    int idx = destination->len;
     for (int i = 0; i < source.len; i++) {
-        if (! set_contains(destination, source.values[i])) {
-            destination.values[idx++] = source.values[i];
-            destination.len++;
+        if (! set_contains(*destination, source.values[i])) {
+            destination->values[idx++] = source.values[i];
+            destination->len++;
         }
     }
 }
@@ -683,7 +684,7 @@ int compute_liveness_for_block(struct iblock_registry ireg, struct iblock b) {
         struct instruction_id iid = {*b.successor_ids, 0};
         struct liveness* live = get_liveness(iid);
         if (live != NULL) {
-            set_union(live->live_vregs, cur_live);
+            set_union(live->live_vregs, &cur_live);
         }
     }
 
@@ -716,20 +717,24 @@ int compute_liveness_for_block(struct iblock_registry ireg, struct iblock b) {
         }
         if (inst.name.mutates == 2 && inst.dest.t == SSA) {
             defined_vreg = inst.dest.ssa_num;
+            if (inst.name.read_mod) {
+                used_vreg2 = inst.dest.ssa_num;
+            }
         }
 
+        if (defined_vreg != -1) {
+            set_remove(&cur_live, defined_vreg);
+        }
         if (used_vreg1 != -1) {
             set_add(&cur_live, used_vreg1);
         }
         if (used_vreg2 != -1) {
             set_add(&cur_live, used_vreg2);
         }
-        if (defined_vreg != -1) {
-            set_remove(&cur_live, defined_vreg);
-        }
 
         struct liveness li = {iid, clone_int_set(cur_live)};
         changed |= add_liveness(li);
+
     }
     return changed;
 }
@@ -937,6 +942,94 @@ void colour() {
         struct gnode* n = graph.nodes[i];
         if (n->assignment == NULL) {
             colour_helper(n);
+        }
+    }
+}
+
+struct reg_names* vreg_to_reg(int vreg) {
+    for (int i = 0; i < graph.num_nodes; i++) {
+        struct gnode* n = graph.nodes[i];
+        if (n->ssa_num == vreg) {
+            if (n->assignment == NULL) {
+                printf("This should never happen (graph node has no colour)");
+                exit(1);
+            }
+            return n->assignment;
+        }
+    }
+    return &ax;
+}
+
+int isSetcc(struct x86_name name) {
+    if (strcmp(name.name, setz.name) == 0) {
+        return TRUE;
+    }
+    if (strcmp(name.name, setg.name) == 0) {
+        return TRUE;
+    }
+    if (strcmp(name.name, setge.name) == 0) {
+        return TRUE;
+    }
+    if (strcmp(name.name, setl.name) == 0) {
+        return TRUE;
+    }
+    if (strcmp(name.name, setle.name) == 0) {
+        return TRUE;
+    }
+    if (strcmp(name.name, setne.name) == 0) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+void set_registers(struct iblock_registry ireg) {
+    for (int i = 0; i < ireg.len; i++) {
+        struct iblock* b = &ireg.iblocks[i];
+        for (int j = 0; j < b->len; j++) {
+            x86_t* instruction = &b->instructions[j];
+            struct operand* s = &instruction->source;
+            struct operand* d = &instruction->dest;
+
+            if (s->t == SSA) {
+                struct reg_names* reg = vreg_to_reg(s->ssa_num);
+                if (isSetcc(instruction->name)) {
+                    s->baseReg = reg->name8l;
+                } else {
+                    s->baseReg = reg->name64;
+                }
+                s->t = DIRECT_REG;
+            }
+            if (d->t == SSA) {
+                d->baseReg = vreg_to_reg(d->ssa_num)->name64;
+                d->t = DIRECT_REG;
+            }
+        }
+    }
+}
+
+void delete_instruction(struct iblock* b, int idx) {
+    for (int i = idx; i < b->len - 1; i++) {
+        b->instructions[i] = b->instructions[i + 1];
+    }
+
+    b->len--;
+}
+
+void remove_movs(struct iblock_registry* ireg) {
+    for (int i = 0; i < ireg->len; i++) {
+        struct iblock* b = &ireg->iblocks[i];
+        int idx = 0;
+        while (idx < b->len) {
+            x86_t* instruction = &b->instructions[idx];
+            if (strcmp(instruction->name.name, "mov") == 0
+                && instruction->source.t == DIRECT_REG
+                && instruction->dest.t == DIRECT_REG
+                && strcmp(instruction->source.baseReg, instruction->dest.baseReg) == 0) {
+                delete_instruction(b, idx);
+            } else {
+                idx++;
+            }
         }
     }
 }

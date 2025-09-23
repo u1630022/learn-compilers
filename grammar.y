@@ -162,6 +162,8 @@ int main() {
         build_graph();
         colour();
         print_degrees();
+        set_registers(*ireg);
+        remove_movs(ireg);
         write_assembly(build_program(ireg));
     } else {
         printf("no complete statement parsed\n");

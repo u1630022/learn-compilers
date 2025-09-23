@@ -7,6 +7,7 @@ struct x86_name {
     char* name;
     char suffix;
     short mutates; // 1 for first reg 2 for second reg 0 for doesn't mutate
+    short read_mod; // True if mutated field is also read
 };
 
 struct reg_names {
@@ -86,5 +87,8 @@ void dump_liveness();
 void build_graph();
 void print_degrees();
 void colour();
+
+void set_registers(struct iblock_registry ireg);
+void remove_movs(struct iblock_registry* ireg);
 
 #endif

@@ -125,19 +125,60 @@ void print_node_helper(astnode_t* node, int indent_level) {
             print_node_helper(node->next, indent_level);
             break;
         case EXPRESSION:
+            printf("%sOP: ", indent);
             switch (node->op) {
                 case ADD:
+                    printf(" ADD\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case SUB:
+                    printf(" SUB\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case MUL:
+                    printf(" MUL\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case DIV:
+                    printf(" DIV\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case MOD:
+                    printf(" MOD\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case GT:
+                    printf(" GT\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case GE:
+                    printf(" GE\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case LT:
+                    printf(" LT\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case LE:
+                    printf(" LE\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case EQ:
+                    printf(" EQ\n");
+                    print_node_helper(node->children[0], indent_level + 1);
+                    print_node_helper(node->children[1], indent_level + 1);
+                    break;
                 case NEQ:
-                    printf("%sOP\n", indent);
+                    printf(" NEQ\n");
                     print_node_helper(node->children[0], indent_level + 1);
                     print_node_helper(node->children[1], indent_level + 1);
                     break;
